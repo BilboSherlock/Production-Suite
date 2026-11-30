@@ -33,6 +33,7 @@ function paletteCommands(P) {
     add('Budgets', 'dollar', () => { location.hash = '#/budgets'; }, 'money finance');
     add('Contacts', 'users', () => { location.hash = '#/contacts'; }, 'people address book');
     add('Inventory', 'box', () => { location.hash = '#/inventory'; }, 'gear assets kit');
+    add('OBS remote', 'broadcast', () => { location.hash = '#/obs'; }, 'obs studio record stream scenes control tablet wifi');
     add('Back up all projects', 'download', backupAll, 'export save');
     add('Join a live session…', 'users', () => Collab.sess ? Collab.livePanel() : Collab.joinModal(), 'collaborate share');
     add('Customize sections…', 'wand', () => openSettings(null), 'tabs menu features settings');

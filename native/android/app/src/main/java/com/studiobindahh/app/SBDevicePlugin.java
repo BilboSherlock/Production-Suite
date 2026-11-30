@@ -1,7 +1,13 @@
 package com.studiobindahh.app;
 
 import android.app.Activity;
+import android.content.Context;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -10,6 +16,19 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -22,6 +41,9 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  *   bars({ color, light })   colour the strips behind the status and navigation bars to match the app,
  *                            with dark icons on a light colour and light icons on a dark one
  *   fullscreen({ on })       hide the system bars (presentations); a swipe from the edge shows them
+ *   scan({ port })           find computers on this Wi-Fi with that port open (OBS's WebSocket server)
+ *                            → { ip, prefix, hosts: [{ ip, name }] }. A web page can't do this: it
+ *                            doesn't know its own address, and it can't try 254 addresses quickly.
  */
 @CapacitorPlugin(name = "SBDevice")
 public class SBDevicePlugin extends Plugin {
@@ -60,6 +82,67 @@ public class SBDevicePlugin extends Plugin {
             w.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             if (on) w.hide(WindowInsetsCompat.Type.systemBars()); else w.show(WindowInsetsCompat.Type.systemBars());
         });
+    }
+
+    /** the Wi-Fi (or wired) network and this device's IPv4 address on it, or null */
+    private Object[] lan() {
+        ConnectivityManager cm = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return null;
+        List<Network> nets = new ArrayList<>();
+        Network active = cm.getActiveNetwork(); if (active != null) nets.add(active);
+        for (Network n : cm.getAllNetworks()) if (!n.equals(active)) nets.add(n);
+        for (Network n : nets) {
+            NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+            if (nc == null || !(nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) continue;
+            LinkProperties lp = cm.getLinkProperties(n); if (lp == null) continue;
+            for (LinkAddress la : lp.getLinkAddresses()) {
+                InetAddress a = la.getAddress();
+                if (a instanceof Inet4Address && !a.isLoopbackAddress() && !a.isLinkLocalAddress()) return new Object[]{ n, a, la.getPrefixLength() };
+            }
+        }
+        return null;
+    }
+
+    private static String ip(int v) { return ((v >>> 24) & 255) + "." + ((v >>> 16) & 255) + "." + ((v >>> 8) & 255) + "." + (v & 255); }
+
+    @PluginMethod
+    public void scan(PluginCall call) {
+        final int port = call.getInt("port", 4455);
+        if (port < 1 || port > 65535) { call.reject("Not a port: " + port); return; }
+        new Thread(() -> {
+            Object[] l = lan();
+            if (l == null) { call.reject("This tablet isn’t on Wi-Fi.", "NO_WIFI"); return; }
+            final Network net = (Network) l[0];
+            byte[] b = ((InetAddress) l[1]).getAddress();
+            int self = ((b[0] & 255) << 24) | ((b[1] & 255) << 16) | ((b[2] & 255) << 8) | (b[3] & 255);
+            int prefix = (Integer) l[2];
+            /* the local subnet, at most 254 addresses: a bigger network is searched around this tablet's /24 */
+            int bits = Math.max(24, Math.min(30, prefix)), mask = -1 << (32 - bits), base = self & mask, size = 1 << (32 - bits);
+            ExecutorService pool = Executors.newFixedThreadPool(48);
+            List<Future<String>> jobs = new ArrayList<>();
+            for (int i = 1; i < size - 1; i++) {
+                final int addr = base + i; if (addr == self) continue;
+                jobs.add(pool.submit(() -> {
+                    try (Socket s = net.getSocketFactory().createSocket()) {
+                        s.connect(new InetSocketAddress(ip(addr), port), 400);
+                        return ip(addr);
+                    } catch (Exception e) { return null; }
+                }));
+            }
+            List<String> found = new ArrayList<>();
+            for (Future<String> f : jobs) { try { String r = f.get(5, TimeUnit.SECONDS); if (r != null) found.add(r); } catch (Exception e) { } }
+            /* the computers' names, where the network knows them (quickly, or not at all) */
+            List<Future<String>> names = new ArrayList<>();
+            for (String h : found) names.add(pool.submit(() -> { try { String n = InetAddress.getByName(h).getCanonicalHostName(); return n == null || n.equals(h) ? "" : n; } catch (Exception e) { return ""; } }));
+            JSArray hosts = new JSArray();
+            for (int i = 0; i < found.size(); i++) {
+                String name = ""; try { name = names.get(i).get(1500, TimeUnit.MILLISECONDS); } catch (Exception e) { }
+                JSObject h = new JSObject(); h.put("ip", found.get(i)); h.put("name", name); hosts.put(h);
+            }
+            pool.shutdownNow();
+            JSObject out = new JSObject(); out.put("ip", ip(self)); out.put("prefix", prefix); out.put("hosts", hosts);
+            call.resolve(out);
+        }, "sb-scan").start();
     }
 
     private interface Job { void run(Activity a); }

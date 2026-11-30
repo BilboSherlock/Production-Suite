@@ -26,7 +26,7 @@ class ObsLink {
   constructor(deps = {}) {
     this._d = Object.assign({ now: () => Date.now(), timers: { setTimeout: (f, t) => setTimeout(f, t), clearTimeout: t => clearTimeout(t), setInterval: (f, t) => setInterval(f, t), clearInterval: t => clearInterval(t) }, page: { protocol: 'http:' } }, deps);
     this.S = ObsModel.blank();
-    this._subs = new Set(); this._pending = new Map(); this._seq = 0; this._ws = null; this._poll = 0; this._retry = 0; this._tries = 0; this._manual = false; this._shape = '';
+    this._subs = new Set(); this._pending = new Map(); this._seq = 0; this._ws = null; this._poll = 0; this._retry = 0; this._tries = 0; this._manual = false; this._shape = ''; this._miss = 0;
     this.cfg = this._load();
   }
 
@@ -79,6 +79,20 @@ class ObsLink {
       ws.onclose = e => { if (ws !== this._ws) return; this._closed(e && e.code, opened); };
     });
   }
+  /**
+   * Is OBS at this address? Opens a connection, reads OBS's Hello and closes again, without signing in.
+   * → { url, password (OBS wants one), ws (its obs-websocket version) }, or null within ms.
+   */
+  static probe(WS, url, ms = 2500) {
+    return new Promise(res => {
+      let ws, done = false;
+      const fin = v => { if (done) return; done = true; clearTimeout(t); if (ws) { ws.onmessage = ws.onclose = ws.onerror = null; try { ws.close(1000); } catch (e) { } } res(v); };
+      const t = setTimeout(() => fin(null), ms);
+      try { ws = new WS(url); } catch (e) { return fin(null); }
+      ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return fin(null); } fin(m && m.op === ObsModel.OP.HELLO ? { url, password: !!(m.d && m.d.authentication), ws: (m.d && m.d.obsWebSocketVersion) || '' } : null); };
+      ws.onerror = ws.onclose = () => fin(null);
+    });
+  }
   /** disconnect on purpose: no reconnecting */
   disconnect() { this._manual = true; this._close(true); this.S.status = 'off'; this.S.error = ''; this._emit('state'); }
   _close(clear) {
@@ -104,9 +118,9 @@ class ObsLink {
     if (this.S.status === 'lost') return this._reconnect();
     this._fail(opened ? 'OBS closed the connection.' : 'Couldn’t reach OBS. Is OBS open, with Tools → WebSocket Server Settings → “Enable WebSocket server” ticked, and is the address right?');
   }
-  /** try again: 2 s, 4 s, 8 s… up to 30 s apart, while the link is meant to be up */
-  _reconnect() {
-    const T = this._d.timers, wait = Math.min(30000, 2000 * 2 ** Math.min(4, this._tries++));
+  /** try again: 2 s, 4 s, 8 s… up to 30 s apart, while the link is meant to be up (now: straight away) */
+  _reconnect(now) {
+    const T = this._d.timers, wait = now ? 0 : Math.min(30000, 2000 * 2 ** Math.min(4, this._tries++));
     this._retry = T.setTimeout(() => {
       this._retry = 0; if (this._manual) return;
       const url = ObsModel.normUrl(this.cfg.url); let ws;
@@ -116,6 +130,31 @@ class ObsLink {
       ws.onerror = () => { };
       ws.onclose = e => { if (ws !== this._ws) return; this._closed(e && e.code, false); };
     }, wait);
+  }
+
+  /** the link went quiet (OBS's computer slept, the Wi-Fi dropped): treat it as lost and reconnect */
+  _drop() {
+    const ws = this._ws; if (!ws || this.S.status !== 'ready') return;
+    ws.onclose = ws.onmessage = ws.onopen = ws.onerror = null; try { ws.close(); } catch (e) { }
+    this._closed(1006, true);
+  }
+  /**
+   * The device woke up or the app came back to the front. A link that was reconnecting tries again
+   * now instead of waiting out its back-off; one that says it's connected is checked, since a
+   * sleeping tablet's connection can be dead without knowing it.
+   */
+  resume() {
+    if (this._manual) return;
+    const T = this._d.timers, st = this.S.status;
+    if (st === 'lost') {
+      T.clearTimeout(this._retry); this._retry = 0; this._tries = 0;
+      const w = this._ws; this._ws = null; if (w) { w.onclose = w.onmessage = w.onopen = w.onerror = null; try { w.close(); } catch (e) { } }
+      this._reconnect(true);
+    } else if (st === 'ready') {
+      const ws = this._ws; let ok = false;
+      const t = T.setTimeout(() => { if (!ok && ws === this._ws) this._drop(); }, 4000);
+      this.call('GetVersion').then(() => { ok = true; T.clearTimeout(t); }, () => { });
+    }
   }
 
   /* ---------- messages ---------- */
@@ -179,7 +218,10 @@ class ObsLink {
   /** the regular reading: performance, recording and streaming */
   async read() {
     if (!this.ready) return;
-    await Promise.all([this._try('GetStats'), this._try('GetRecordStatus'), this._try('GetStreamStatus')]);
+    const ws = this._ws, [stats] = await Promise.all([this._try('GetStats'), this._try('GetRecordStatus'), this._try('GetStreamStatus')]);
+    if (ws !== this._ws) return;
+    /* OBS always answers GetStats; two readings in a row with no answer mean the link is dead */
+    if (stats === null && this.ready) { if (++this._miss >= 2) { this._miss = 0; return this._drop(); } } else this._miss = 0;
     this._changed();
   }
 

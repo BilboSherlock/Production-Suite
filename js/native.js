@@ -59,6 +59,14 @@ const Native = (() => {
   function keepAwake(on) { const D = android('SBDevice'); if (!D) return false; on = !!on; if (on !== awakeNow) { awakeNow = on; quiet(D.keepAwake({ on })); } return true; }
   /** hide the status and navigation bars (a swipe from the edge shows them for a moment) → true when the app did it */
   function fullscreen(on) { const D = android('SBDevice'); if (!D) return false; on = !!on; if (on !== fullNow) { fullNow = on; quiet(D.fullscreen({ on })); } return true; }
+  /**
+   * Look for computers on this Wi-Fi with a port open (OBS's WebSocket server, 4455) → { ip (this
+   * tablet), prefix, hosts: [{ ip, name }] }, or null when the app can't (a browser, or no Wi-Fi).
+   */
+  async function lanScan(port) {
+    const D = android('SBDevice'); if (!D || !D.scan) return null;
+    try { return await D.scan({ port }); } catch (e) { return { error: e.message || 'Couldn’t search this network' }; }
+  }
   /** colour the strips behind the system bars like the app's top bar, with icons that stay readable */
   function bars() {
     const D = android('SBDevice'); if (!D) return;
@@ -249,5 +257,5 @@ const Native = (() => {
     }
     autoCheck();
   }
-  return { kind, save, printPage, active: () => !!kind(), version, checkNow, autoCheck, init, keepAwake, fullscreen, bars, RELEASES, _readInfo: readInfo };
+  return { kind, save, printPage, active: () => !!kind(), version, checkNow, autoCheck, init, keepAwake, fullscreen, bars, lanScan, RELEASES, _readInfo: readInfo };
 })();

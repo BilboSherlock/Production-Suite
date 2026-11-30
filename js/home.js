@@ -44,7 +44,7 @@ function renderHome() {
       h('header', { class: 'home-top' },
         h('span', { class: 'logo' }, h('span', { class: 'mark' }, icon('film', 17)), h('span', {}, 'StudioBindahh')),
         h('nav', { class: 'home-nav', 'aria-label': 'Workspace' }, navLink('#/', 'grid', 'Projects', true), navLink('#/budgets', 'dollar', 'Budgets'),
-          navLink('#/contacts', 'users', `Contacts${vm.contactCount ? ' · ' + vm.contactCount : ''}`), navLink('#/inventory', 'box', 'Inventory')),
+          navLink('#/contacts', 'users', `Contacts${vm.contactCount ? ' · ' + vm.contactCount : ''}`), navLink('#/inventory', 'box', 'Inventory'), navLink('#/obs', 'broadcast', 'OBS remote')),
         h('span', { class: 'grow' }), cmdTrigger(),
         h('button', { class: 'icon-btn', id: 'syncBtn', title: 'Sync', 'aria-label': 'Sync', onclick: () => Sync.panel() }, icon('cloud'), h('i', { id: 'syncDot', class: 'syncdot' })),
         h('button', { class: 'btn sm collab-btn' + (Collab.sess ? ' live' : ''), onclick: () => Collab.sess ? Collab.livePanel() : Collab.joinModal() }, icon('users', 15), Collab.sess ? 'Live session' : 'Join a session'),

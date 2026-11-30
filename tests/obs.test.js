@@ -78,6 +78,7 @@ function fakeObs({ password = '', fail = {} } = {}) {
       const m = JSON.parse(s); this.sent.push(m);
       if (m.op === 1) { if (password && m.d.authentication !== password + 'sc') return this.onclose({ code: 4009 }); return this.recv({ op: 2, d: { negotiatedRpcVersion: 1 } }); }
       if (m.op === 6) {
+        if (this.silent) return;
         const t = m.d.requestType, data = { GetVersion: { obsVersion: '31.0.0' }, GetSceneList: { currentProgramSceneName: 'Wide', scenes: [{ sceneName: 'Wide', sceneIndex: 1 }, { sceneName: 'Close', sceneIndex: 0 }] },
           GetInputList: { inputs: [{ inputName: 'Mic', inputKind: 'wasapi_input_capture' }] }, GetInputMute: { inputMuted: false }, GetRecordStatus: { outputActive: false }, GetStreamStatus: { outputActive: false }, GetStats: { cpuUsage: 3 } }[t] || {};
         this.recv({ op: 7, d: { requestType: t, requestId: m.d.requestId, requestStatus: fail[t] ? { result: false, code: 501, comment: fail[t] } : { result: true, code: 100 }, responseData: data } });
@@ -127,4 +128,30 @@ test('obs link: wrong password, missing password, refusals, and reconnecting', a
   eq([f.link.S.status, lost.includes('back')], ['ready', true]);
   f.link.disconnect(); eq(f.link.S.status, 'off');
   eq((await f.link.call('GetStats').catch(e => e.message)), 'Not connected to OBS');
+});
+
+test('obs link: waking up, a dead link, and finding OBS on the network', async () => {
+  /* reconnecting when the tablet wakes: try now, not after the back-off */
+  let f = fakeObs(), p = f.link.connect(); f.sockets[0].hello(false); await p; await flush(); await flush();
+  f.sockets[0].onclose({ code: 1006 }); eq(f.link.S.status, 'lost');
+  f.link.resume(); eq(f.timers[f.timers.length - 1].t, 0, 'retries straight away');
+  f.timers[f.timers.length - 1].f(); f.sockets[1].hello(false); await flush(); await flush(); await flush();
+  eq(f.link.S.status, 'ready');
+  /* says it's connected but OBS has gone quiet: the wake-up check finds out */
+  f.sockets[1].silent = true; f.link.resume();
+  const check = f.timers.filter(x => x.t === 4000).pop(); eq(!!check, true); check.f();
+  eq(f.link.S.status, 'lost', 'a dead link is treated as lost');
+  /* the regular reading: two with no answer drop the link */
+  f = fakeObs(); p = f.link.connect(); f.sockets[0].hello(false); await p; await flush(); await flush();
+  f.sockets[0].silent = true;
+  const r1 = f.link.read(); f.timers.filter(x => x.t === 8000).forEach(x => x.f()); await r1;
+  eq(f.link.S.status, 'ready', 'one miss is forgiven');
+  const r2 = f.link.read(); f.timers.filter(x => x.t === 8000).forEach(x => x.f()); await r2;
+  eq(f.link.S.status, 'lost');
+  /* disconnected on purpose: waking up doesn't reconnect */
+  f.link.disconnect(); const n = f.sockets.length; f.link.resume(); eq([f.link.S.status, f.sockets.length], ['off', n]);
+  /* probe: OBS's hello says whether it wants a password; anything else is not OBS */
+  class PWS { constructor(url) { this.url = url; setTimeout(() => url.includes('.20') ? this.onmessage({ data: JSON.stringify({ op: 0, d: { obsWebSocketVersion: '5.5.0', authentication: { salt: 's', challenge: 'c' } } }) }) : url.includes('.21') ? this.onmessage({ data: 'hi' }) : this.onclose && this.onclose({}), 0); } close() { } }
+  eq(await ObsLink.probe(PWS, 'ws://192.168.1.20:4455'), { url: 'ws://192.168.1.20:4455', password: true, ws: '5.5.0' });
+  eq([await ObsLink.probe(PWS, 'ws://192.168.1.21:4455'), await ObsLink.probe(PWS, 'ws://192.168.1.22:4455')], [null, null]);
 });
