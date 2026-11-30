@@ -488,7 +488,7 @@ Views.rundown = function (root) {
   /* ---------- gear ---------- */
   let gearTimer = null;
   function gearTab() {
-    const st = vm.gearStats, gf = vm.gearFilter, cats = vm.gearCats, statuses = vm.gearStatuses, groups = vm.gearGroups, nd = vm.nDays;
+    const st = vm.gearStats, gf = vm.gearFilter, cats = vm.gearCats, statuses = vm.gearStatuses, groups = vm.gearGroups, nd = vm.nDays, L = new GearLinkVM();
     const kit = kind => { const n = vm.addKit(kind); toast(`Added ${n} item${n === 1 ? '' : 's'} — the ${kind === 'video' ? 'camera & lighting' : 'studio audio'} starter kit`); };
     const body = groups.map(g => h('div', { 'data-key': 'cat-' + g.cat },
       h('h3', { style: { fontSize: '14px', margin: '18px 0 6px', textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--muted)' } }, `${g.cat} · ${g.items.length}`),
@@ -497,14 +497,14 @@ Views.rundown = function (root) {
         h('tbody', {}, g.items.map(it => {
           const tot = h('td', { class: 'gear-tot', style: { whiteSpace: 'nowrap', fontWeight: 600 } }, money(vm.gearCost(it)));
           const c = (k, o = {}) => h('input', { class: 'cell', type: o.type, list: o.list, min: o.type === 'number' ? 0 : undefined, value: it[k] || '', placeholder: o.ph || '', style: o.w ? { width: o.w } : {},
-            oninput: e => { vm.setGear(it.id, k, e.target.value); const t = e.target.closest('tr').querySelector('.gear-tot'); if (t) t.textContent = money(vm.gearCost(it)); } });
+            oninput: e => { vm.setGear(it.id, k, e.target.value); const t = e.target.closest('tr').querySelector('.gear-tot'); if (t) t.textContent = money(vm.gearCost(it)); if (k === 'qty' && it.inv) L.qtyChanged(it); }, onchange: k === 'qty' && it.inv ? () => vm.refresh() : undefined });
           return h('tr', { 'data-key': it.id },
-            h('td', {}, c('name', { ph: 'Item name / model' })), h('td', {}, c('qty', { type: 'number', w: '58px' })),
+            h('td', {}, c('name', { ph: 'Item name / model' }), invRowNote(L, it, () => vm.refresh())), h('td', {}, c('qty', { type: 'number', w: '58px' })),
             h('td', {}, c('source', { list: 'dl-podgearsrc', ph: 'Owned / rental house' })), h('td', {}, c('rate', { type: 'number', w: '84px' })),
             h('td', {}, c('days', { type: 'number', w: '58px', ph: String(nd || 1) })), tot,
             h('td', {}, c('pickup', { type: 'date' })), h('td', {}, c('ret', { type: 'date' })),
             h('td', {}, h('select', { class: 'cell', onchange: e => vm.setGear(it.id, 'status', e.target.value) }, opts(statuses.includes(it.status) ? statuses : [it.status, ...statuses], it.status))),
-            h('td', { style: { width: '70px' } }, ibtn('copy', 'Duplicate', () => vm.duplicateGear(it.id)), ibtn('trash', 'Delete', () => vm.removeGear(it.id), 'danger')));
+            h('td', { style: { width: '70px' } }, ibtn('copy', 'Duplicate', () => vm.duplicateGear(it.id)), ibtn('trash', 'Delete', () => { L.removing(it); vm.removeGear(it.id); }, 'danger')));
         }))))));
     return [h('datalist', { id: 'dl-podgearsrc' }, vm.gearSources.map(x => h('option', { value: x }))),
       h('div', { class: 'sum', style: { marginBottom: '14px' } },
@@ -516,6 +516,7 @@ Views.rundown = function (root) {
         h('button', { class: 'btn', title: 'Load a standard studio broadcast kit', onclick: () => kit('audio') }, icon('wand', 15), 'Add audio starter kit'),
         vm.isVideo ? h('button', { class: 'btn', title: 'Cameras, lenses, lights, switcher, cards and a slate', onclick: () => kit('video') }, icon('camera', 15), 'Add camera & lighting kit') : null,
         h('button', { class: 'btn', title: 'Create budget lines from items with a day rate', onclick: () => { const n = vm.toBudget(); toast(n ? `Budget updated with ${n} gear line${n > 1 ? 's' : ''}` : 'Add a day rate to gear items first.', !n); } }, icon('dollar', 15), 'Send to budget'),
+        h('button', { class: 'btn', title: 'Add gear you own from the Inventory and book it for this show', onclick: () => invPickDialog(L, () => vm.refresh()) }, icon('box', 15), 'From inventory'),
         h('button', { class: 'btn', onclick: e => menu(e.currentTarget, [
           { label: 'Pack list (print)', icon: 'print', onClick: () => printTable('Podcast Gear Pack List', ['☐', 'Category', 'Item', 'Qty', 'Source', 'Status'], vm.packRows, { landscape: false }) },
           { label: 'Rental orders (print)', icon: 'print', onClick: () => { const r = vm.rentals; if (!r.length) return toast('No rental items — set Source to the rental house name.', true);

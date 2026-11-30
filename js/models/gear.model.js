@@ -57,7 +57,8 @@ const GearModel = (() => {
   const find = (H, id) => list(H).find(g => g.id === id) || null;
   function add(H, cat, o) { const g = item(cat, o); (H.gear = H.gear || []).push(g); return g; }
   function update(g, k, v) { if (!FIELDS.includes(k)) return false; g[k] = v; return true; }
-  function duplicate(H, id) { const i = list(H).findIndex(g => g.id === id); if (i < 0) return null; const c = Object.assign({}, H.gear[i], { id: newId() }); H.gear.splice(i + 1, 0, c); return c; }
+  function duplicate(H, id) { const i = list(H).findIndex(g => g.id === id); if (i < 0) return null; const c = Object.assign({}, H.gear[i], { id: newId() }); if (c.book) c.book = '';   /* a copy of an inventory row is not booked yet */
+    H.gear.splice(i + 1, 0, c); return c; }
   function remove(H, id) { const n = list(H).length; H.gear = list(H).filter(g => g.id !== id); return H.gear.length < n; }
   function addKit(H, items) { H.gear = H.gear || []; items.forEach(g => H.gear.push(g)); return items.length; }
 

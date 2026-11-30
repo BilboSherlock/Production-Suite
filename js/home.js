@@ -22,6 +22,7 @@ function renderHome() {
       h('button', { class: 'btn sm collab-btn' + (Collab.sess ? ' live' : ''), onclick: () => Collab.sess ? Collab.livePanel() : Collab.joinModal() }, icon('users', 15), Collab.sess ? 'Live session' : 'Join a session'),
       h('a', { class: 'btn sm', href: '#/budgets' }, icon('dollar', 15), 'Budgets'),
       h('a', { class: 'btn sm', href: '#/contacts' }, icon('users', 15), `Contacts${vm.contactCount ? ' (' + vm.contactCount + ')' : ''}`),
+      h('a', { class: 'btn sm', href: '#/inventory' }, icon('box', 15), 'Inventory'),
       h('button', { class: 'btn sm', onclick: () => openSettings(null) }, icon('wand', 15), 'Settings'),
       h('button', { class: 'btn sm', onclick: backupAll }, icon('download', 15), 'Back up all'),
       h('button', { class: 'btn sm', onclick: showShortcuts }, icon('keyboard', 15), 'Shortcuts'), themeBtn()),
@@ -78,6 +79,7 @@ async function doImport(vm, f, mode) {
         h('p', { class: 'muted small' }, 'What could be read was imported as a new project, marked “(recovered)”. If the device that made the backup still has the project, download a fresh backup from it.')), buttons: [{ label: 'OK', primary: true }] }), 400);
       if (r.contacts != null) toast(r.restored == null && !r.project ? `Imported ${plural(r.contacts, 'contact')}` : `Merged ${plural(r.contacts, 'contact')}`);
       if (r.restored != null) toast(`Restored ${plural(r.restored, 'project')}`);
+      if (r.inventory) toast(`Added ${plural(r.inventory, 'inventory item')} and their bookings`);
       if (r.project) { open(r.project); toast('Imported “' + r.project.title + '”'); }
       return;
     }

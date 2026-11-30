@@ -47,18 +47,19 @@ const HomeModel = (() => {
   function unclash(q, projects) { if (projects[q.id]) { q.id = newId(); q.title += ' (imported)'; } return q; }
 
   /** the "back up all" file → { name, data, n, meta } or null when there is nothing to back up */
-  function bundle(projects, contacts, prefs, now) {
+  function bundle(projects, contacts, prefs, now, inventory) {
     const all = Object.values(projects); if (!all.length) return null;
     return { name: 'studiobindahh-all-projects' + SaveFile.EXT, n: all.length, meta: { kind: 'bundle', title: 'All projects', n: all.length, exported: now },
-      data: { studiobindahh: 'bundle', version: 3, exported: now, projects: all, contacts, prefs: { preset: prefs.preset, on: prefs.on } } };
+      data: { studiobindahh: 'bundle', version: 3, exported: now, projects: all, contacts, prefs: { preset: prefs.preset, on: prefs.on }, ...(inventory && inventory.items && inventory.items.length ? { inventory } : {}) } };
   }
   /** a single project's backup file name */
   const fileName = (p, slug) => slug(p.title) + SaveFile.EXT;
 
-  /** what an imported .json holds → { contacts: [] | null, projects: [] | null, project: object | null } */
+  /** what an imported .json holds → { contacts: [] | null, projects: [] | null, inventory: object | null, project: object | null } */
   function classify(j) {
     const contacts = j && Array.isArray(j.contacts) ? j.contacts : null, projects = j && Array.isArray(j.projects) ? j.projects : null;
-    return { contacts, projects, project: contacts || projects ? null : j };
+    const inventory = j && j.inventory && Array.isArray(j.inventory.items) ? j.inventory : null;
+    return { contacts, projects, inventory, project: contacts || projects || inventory ? null : j };
   }
   /** add contacts not already in the list (same id, or same name and email) → how many were added */
   function mergeContacts(list, incoming) {

@@ -73,6 +73,7 @@ const Router = {
     if (parts[0] !== 'p') Device.awake('view', false);
     if (parts[0] === 'budgets') { Store.P = null; renderBudgets(); document.title = 'Budgets — StudioBindahh'; return; }
     if (parts[0] === 'contacts') { Store.P = null; renderContacts(); document.title = 'Contacts — StudioBindahh'; return; }
+    if (parts[0] === 'inventory') { Store.P = null; renderInventory(); document.title = 'Inventory — StudioBindahh'; return; }
     if (parts[0] === 'p' && Store.projects[parts[1]]) {
       Store.P = Store.projects[parts[1]]; applyTerms(Store.P);
       if (parts[2] === 'wardrobe') { UI.itemTab = 'wardrobe'; parts[2] = 'props'; }
@@ -227,7 +228,7 @@ document.addEventListener('keydown', e => {
 addEventListener('pagehide', () => Store.flush(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') Store.flush(true); });
 (async function boot() {
-  await Store.init(); await Contacts.load(); await loadPrefs(); applyTerms(null); Device.init();
+  await Store.init(); await Contacts.load(); await Inventory.load(); await loadPrefs(); applyTerms(null); Device.init();
   Router.render();
   Sync.init();
 })();

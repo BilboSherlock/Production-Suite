@@ -103,7 +103,7 @@ const starterGear = () => GearModel.starter('photo'), starterPodcastGear = () =>
 /* Gear & rentals — VIEW (photo shoots and podcasts). Rules: js/models/gear.model.js;
    screen state and commands: js/viewmodels/gear.vm.js. */
 Views.gear = function (root) {
-  const vm = new GearVM(), P = () => vm.P;
+  const vm = new GearVM(), L = new GearLinkVM(), P = () => vm.P;
   const wrap = h('div', { class: 'page', style: { maxWidth: '1250px' } }), dl = h('datalist', { id: 'dl-gearsrc' });
   root.append(wrap, dl);
   function reports(e) {
@@ -117,11 +117,11 @@ Views.gear = function (root) {
   function rowEl(g) {
     const tot = h('td', { style: { whiteSpace: 'nowrap', fontWeight: 600 } }, money(vm.cost(g)));
     const f = (k, o = {}) => h('input', { class: 'cell', type: o.type, list: o.list, min: o.type === 'number' ? 0 : undefined, value: g[k] || '', placeholder: o.ph || '', style: o.w ? { width: o.w } : {},
-      oninput: e => { vm.set(g.id, k, e.target.value); tot.textContent = money(vm.cost(g)); } });
-    return h('tr', { 'data-key': g.id }, h('td', {}, f('name', { ph: 'Item' })), h('td', {}, f('qty', { type: 'number', w: '58px' })), h('td', {}, f('source', { list: 'dl-gearsrc', ph: 'Owned / rental house' })), h('td', {}, f('rate', { type: 'number', w: '84px' })), h('td', {}, f('days', { type: 'number', w: '58px', ph: String(vm.nDays || 1) })), tot,
+      oninput: e => { vm.set(g.id, k, e.target.value); tot.textContent = money(vm.cost(g)); if (k === 'qty' && g.inv) L.qtyChanged(g); }, onchange: k === 'qty' && g.inv ? () => vm.refresh() : undefined });
+    return h('tr', { 'data-key': g.id }, h('td', {}, f('name', { ph: 'Item' }), invRowNote(L, g, () => vm.refresh())), h('td', {}, f('qty', { type: 'number', w: '58px' })), h('td', {}, f('source', { list: 'dl-gearsrc', ph: 'Owned / rental house' })), h('td', {}, f('rate', { type: 'number', w: '84px' })), h('td', {}, f('days', { type: 'number', w: '58px', ph: String(vm.nDays || 1) })), tot,
       h('td', {}, f('pickup', { type: 'date' })), h('td', {}, f('ret', { type: 'date' })),
       h('td', {}, h('select', { class: 'cell', onchange: e => vm.set(g.id, 'status', e.target.value) }, vm.kind.statuses.map(s => h('option', { selected: s === g.status }, s)))),
-      h('td', { style: { width: '70px' } }, ibtn('copy', 'Duplicate', () => vm.duplicate(g.id)), ibtn('trash', 'Delete', () => vm.remove(g.id), 'danger')));
+      h('td', { style: { width: '70px' } }, ibtn('copy', 'Duplicate', () => vm.duplicate(g.id)), ibtn('trash', 'Delete', () => { L.removing(g); vm.remove(g.id); }, 'danger')));
   }
   function draw() {
     const K = vm.kind, G = vm.groups, S = vm.stats, f = vm.f, n = vm.gear.length;
@@ -129,6 +129,7 @@ Views.gear = function (root) {
     morph(wrap, [pageShell(K.title, K.sub,
       h('button', { class: 'btn', onclick: reports }, icon('print', 15), 'Reports'),
       h('button', { class: 'btn', title: 'Create budget lines from items with a day rate', onclick: toBudget }, icon('dollar', 15), 'Send to budget'),
+      h('button', { class: 'btn', title: 'Add gear you own from the Inventory and book it for this project', onclick: () => invPickDialog(L, () => vm.refresh()) }, icon('box', 15), 'From inventory'),
       h('button', { class: 'btn primary', onclick: e => menu(e.currentTarget, K.cats.map(c => ({ label: c, onClick: () => vm.add(c) }))) }, icon('plus', 15), 'Add item')),
       h('div', { class: 'sum', 'data-key': 'sum', style: { marginBottom: '14px' } }, h('div', {}, h('span', {}, 'Items'), h('b', {}, String(S.count))), h('div', {}, h('span', {}, 'Ready'), h('b', {}, `${S.ready}/${S.count}`)), h('div', {}, h('span', {}, 'Rental & gear cost'), h('b', { style: { color: 'var(--accent)' } }, money(S.total)))),
       h('div', { class: 'row wrap', 'data-key': 'filters', style: { marginBottom: '8px' } },

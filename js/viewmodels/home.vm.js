@@ -21,6 +21,7 @@ class HomeVM extends ViewModel {
     this._fx = Object.assign({
       projects: () => Store.projects, add: p => Store.add(p), remove: id => Store.remove(id),
       contacts: () => Contacts.list, saveContacts: () => Contacts.save(), prefs: () => Prefs,
+      inventory: () => typeof Inventory === 'object' ? Inventory.data : null, saveInventory: () => Inventory.save(),
       stats: p => scriptStats(p), epCode: s => epCode(s), now: () => Date.now(),
       date: ms => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
       blankProject: (m, t) => blankProject(m, t), applyRegion: (p, r) => applyRegion(p, r), region: () => (Prefs && Prefs.region) || 'US',
@@ -38,7 +39,7 @@ class HomeVM extends ViewModel {
   /** a project's backup → { name, data, meta } (see backupFile) */
   backupOf(id, slug) { const p = this.project(id); return p ? { name: HomeModel.fileName(p, slug), data: p, meta: { kind: 'project', title: p.title, n: 1, exported: this._fx.now() } } : null; }
   /** every project and the contacts → { name, data, n, meta } or null */
-  backupAll() { const f = this._fx; return HomeModel.bundle(f.projects(), f.contacts(), f.prefs(), f.now()); }
+  backupAll() { const f = this._fx; return HomeModel.bundle(f.projects(), f.contacts(), f.prefs(), f.now(), f.inventory()); }
   /** a backup from backupOf / backupAll → its file's bytes, checked to read back exactly (throws otherwise) */
   async backupFile(b) { return SaveFile.write(b.data, b.meta); }
 
@@ -75,8 +76,9 @@ class HomeVM extends ViewModel {
   }
   /** a backup's parsed contents → { contacts, restored, project } (see importJson) */
   async importData(json) {
-    const f = this._fx, C = HomeModel.classify(json), out = { contacts: null, restored: null, project: null };
+    const f = this._fx, C = HomeModel.classify(json), out = { contacts: null, restored: null, project: null, inventory: null };
     if (C.contacts) { out.contacts = HomeModel.mergeContacts(f.contacts(), C.contacts); await f.saveContacts(); }
+    if (C.inventory && f.inventory()) { out.inventory = InventoryModel.merge(f.inventory(), InventoryModel.normalize(C.inventory)); if (out.inventory) await f.saveInventory(); }
     if (C.projects) {
       let n = 0;
       for (const x of C.projects) { if (!x || !Array.isArray(x.blocks)) continue; await f.add(HomeModel.unclash(f.migrate(x), f.projects())); n++; }

@@ -28,7 +28,9 @@ test('home: backups and reading an import', () => {
   eq(HMM.bundle({}, [], {}, 1), null);
   const b = HMM.bundle(hmProjects(), [{ name: 'Zed' }], { preset: 'film', on: ['x'], other: 1 }, 5), j = b.data;
   eq([b.name, b.n, j.studiobindahh, j.version, j.exported, j.projects.length, j.contacts, j.prefs], ['studiobindahh-all-projects.studiobindahh', 3, 'bundle', 3, 5, 3, [{ name: 'Zed' }], { preset: 'film', on: ['x'] }]);
-  eq([HMM.classify({ contacts: [] }), HMM.classify({ projects: [], contacts: [1] }).project, HMM.classify({ blocks: [] }).project], [{ contacts: [], projects: null, project: null }, null, { blocks: [] }]);
+  eq([HMM.classify({ contacts: [] }), HMM.classify({ projects: [], contacts: [1] }).project, HMM.classify({ blocks: [] }).project], [{ contacts: [], projects: null, inventory: null, project: null }, null, { blocks: [] }]);
+  const inv = { items: [{ id: 'i', name: 'Cam' }], bookings: [] };
+  eq([HMM.bundle(hmProjects(), [], {}, 1, inv).data.inventory, 'inventory' in HMM.bundle(hmProjects(), [], {}, 1, { items: [] }).data, HMM.classify({ inventory: inv }).inventory, HMM.classify({ inventory: inv }).project], [inv, false, inv, null], 'the inventory travels in the all-projects backup');
   const list = [{ id: '1', name: 'Ann', email: 'a@x' }];
   eq([HMM.mergeContacts(list, [{ id: '1', name: 'Other' }, { id: '2', name: 'Ann', email: 'a@x' }, { id: '3', name: 'Ann' }, { id: '4' }, null]), list.map(c => c.id)], [1, ['1', '3']], 'same id, or same name and email, is skipped');
   eq([HMM.plural(1, 'project'), HMM.plural(0, 'contact')], ['1 project', '0 contacts']);
@@ -52,7 +54,7 @@ test('home vm: cards, create, duplicate, delete and import', async () => {
   eq([vm.backupOf('b', t => 'f').name, vm.backupOf('b', t => 'f').meta.kind, vm.backupAll().n, vm.backupAll().meta.kind], ['f.studiobindahh', 'project', 5, 'bundle']);
   const file = await vm.backupFile(vm.backupAll()), back = await SaveFile.decode(file);
   eq([back.kind, back.complete, back.data.projects.length], ['bundle', true, 5], 'back up all writes a checked file');
-  const r1 = await vm.importJson(JSON.stringify({ contacts: [{ id: 'k', name: 'Kay' }] })); eq([r1, contacts.length, saved], [{ contacts: 1, restored: null, project: null }, 1, 1]);
+  const r1 = await vm.importJson(JSON.stringify({ contacts: [{ id: 'k', name: 'Kay' }] })); eq([r1, contacts.length, saved], [{ contacts: 1, restored: null, project: null, inventory: null }, 1, 1]);
   const r2 = await vm.importJson(JSON.stringify({ projects: [{ id: 'b', title: 'Bee', blocks: [] }, { id: 'n' }, null] })); eq([r2.restored, Object.values(P).some(x => x.title === 'Bee (imported)')], [1, true]);
   const r3 = await vm.importJson(JSON.stringify({ id: 'q', title: 'Q', blocks: [] })); eq([r3.project.id, r3.contacts], ['q', null]);
   const cut = new TextEncoder().encode(JSON.stringify({ id: 'cut', title: 'Cut', blocks: [{ id: 'x', text: 'kept' }], boards: [{ id: 'b1' }, { id: 'b2', note: 'lost part-way' }] }).slice(0, -20));
