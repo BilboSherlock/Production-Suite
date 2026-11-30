@@ -150,6 +150,9 @@ const ICONS = {
   sticky: 'M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z|M15 3v6h6',
   network: 'M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z|M5 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z|M19 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z|M10.5 7.5l-4 9|M13.5 7.5l4 9|M8 19h8',
   target: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z|M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z|M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  broadcast: 'M12 12h.01|M8.5 8.5a5 5 0 0 0 0 7|M15.5 8.5a5 5 0 0 1 0 7|M5.6 5.6a9 9 0 0 0 0 12.8|M18.4 5.6a9 9 0 0 1 0 12.8',
+  mic: 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z|M19 10v2a7 7 0 0 1-14 0v-2|M12 19v3',
+  micoff: 'M2 2l20 20|M9 9v3a3 3 0 0 0 5.1 2.1|M15 9.3V5a3 3 0 0 0-5.9-.6|M17 16.9A7 7 0 0 1 5 12v-2|M19 10v2a7 7 0 0 1-.1 1.2|M12 19v3',
   timer: 'M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z|M12 10v4l2 2|M9 2h6|M12 2v4',
   zoomin: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z|M21 21l-4.3-4.3|M11 8v6|M8 11h6',
   zoomout: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z|M21 21l-4.3-4.3|M8 11h6',
@@ -309,7 +312,7 @@ const DB = {
       if (!window.indexedDB) return no(new Error('no idb'));
       const r = indexedDB.open('studiobindahh', 2);
       r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('projects')) d.createObjectStore('projects', { keyPath: 'id' }); if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta'); };
-      r.onsuccess = () => { DB.db = r.result; ok(); };
+      r.onsuccess = () => { DB.db = r.result; DB.db.onversionchange = () => { DB.db.close(); toast('StudioBindahh was updated in another tab — reload this one.', true); }; ok(); };
       r.onerror = () => no(r.error);
     });
   },
@@ -328,11 +331,47 @@ const DB = {
     if (e && e.name === 'QuotaExceededError') return new Error('this device is out of storage space. Download a backup, then free some space');
     return e || new Error('the browser cancelled the save');
   },
-  all() { return DB.tx('projects', 'readonly', s => s.getAll()); },
-  put(p) { return DB.tx('projects', 'readwrite', s => s.put(p)); },
+  /* A show (P.show) is stored as its project record — the show's outline, without the episodes' work —
+     plus one record per episode in the meta store ('ep:<project id>/<episode id>' → its sections; no
+     new store, so no storage upgrade). A save writes the project record and only the episodes whose
+     sections changed since they were last written (DB.saved). */
+  saved: new WeakSet(),
+  EP: 'ep:',
+  epRange: id => IDBKeyRange.bound('ep:' + id + '/', 'ep:' + id + '/￿'),
+  async all() {
+    const out = await new Promise((ok, no) => {
+      const t = DB.db.transaction(['projects', 'meta'], 'readonly'), r = {}, all = IDBKeyRange.bound('ep:', 'ep:￿');
+      t.objectStore('projects').getAll().onsuccess = e => { r.p = e.target.result; };
+      const es = t.objectStore('meta'); es.getAllKeys(all).onsuccess = e => { r.k = e.target.result; }; es.getAll(all).onsuccess = e => { r.v = e.target.result; };
+      t.oncomplete = () => ok(r); t.onabort = () => no(DB.why(t.error));
+    });
+    const eps = new Map((out.k || []).map((k, i) => [k, out.v[i]]));
+    (out.p || []).forEach(p => { if (p.show && Array.isArray(p.show.episodes)) p.show.episodes.forEach(e => { const d = eps.get(DB.EP + p.id + '/' + e.id); if (!e.data && d) { e.data = d; DB.saved.add(d); } }); });
+    return out.p || [];
+  },
+  put(p) {
+    if (!p.show || !Array.isArray(p.show.episodes)) return DB.tx('projects', 'readwrite', s => s.put(p));
+    const rec = Object.assign({}, p, { show: ShowModel.outline(p.show) }), write = p.show.episodes.filter(e => e.data && !DB.saved.has(e.data)), keep = new Set(p.show.episodes.map(e => DB.EP + p.id + '/' + e.id));
+    return new Promise((ok, no) => {
+      let t; try { t = DB.db.transaction(['projects', 'meta'], 'readwrite'); } catch (e) { return no(e); }
+      const es = t.objectStore('meta');
+      t.objectStore('projects').put(rec);
+      write.forEach(e => es.put(e.data, DB.EP + p.id + '/' + e.id));
+      es.getAllKeys(DB.epRange(p.id)).onsuccess = ev => ev.target.result.forEach(k => { if (!keep.has(k)) es.delete(k); });   // episodes gone from the bin
+      t.oncomplete = () => { write.forEach(e => DB.saved.add(e.data)); ok(); };
+      t.onerror = e => { e.preventDefault(); };
+      t.onabort = () => no(DB.why(t.error));
+    });
+  },
   getMeta(k) { return DB.tx('meta', 'readonly', s => s.get(k)); },
   setMeta(k, v) { return DB.tx('meta', 'readwrite', s => s.put(v, k)); },
-  del(id) { return DB.tx('projects', 'readwrite', s => s.delete(id)); },
+  del(id) {
+    return new Promise((ok, no) => {
+      const t = DB.db.transaction(['projects', 'meta'], 'readwrite');
+      t.objectStore('projects').delete(id); t.objectStore('meta').delete(DB.epRange(id));
+      t.oncomplete = () => ok(); t.onabort = () => no(DB.why(t.error));
+    });
+  },
 };
 
 function setSaveState(s) {
@@ -349,7 +388,8 @@ const Store = {
   },
   touch() {
     const P = Store.P; if (!P) return;
-    P.updated = Date.now(); Store.dirty = true; setSaveState('saving'); if (Hist.active) Hist.note(); if (window.Collab) Collab.onLocalChange(P);
+    P.updated = Date.now(); Store.dirty = true;
+    if (P.show) { const e = ShowModel.cur(P); if (e) { e.updated = P.updated; DB.saved.delete(e.data); } }   // the open episode is written on the next save setSaveState('saving'); if (Hist.active) Hist.note(); if (window.Collab) Collab.onLocalChange(P);
     clearTimeout(Store._t); Store._t = setTimeout(Store.flush, 450);
   },
   /* writes the open project. Switching sections only writes when something changed (a whole-project
@@ -361,7 +401,7 @@ const Store = {
     Store.dirty = false;
     try { await DB.put(P); if (!Store.dirty) setSaveState('saved'); if (window.Sync) Sync.queuePush(P); } catch (e) { Store.dirty = true; setSaveState('error'); toast('Could not save: ' + (e.message || e), true); }
   },
-  async add(p) { if (typeof finEnsure === 'function') finEnsure(p); Store.projects[p.id] = p; if (Store.persist) await DB.put(p); },
+  async add(p) { if (p.show) ShowModel.attach(p, () => epBlank(p.mode), Date.now()); if (typeof finEnsure === 'function') finEnsure(p); Store.projects[p.id] = p; if (Store.persist) await DB.put(p); },
   async remove(id) { delete Store.projects[id]; if (Store.persist) await DB.del(id); if (window.Sync) Sync.removed(id); },
 };
 
@@ -372,8 +412,19 @@ function blankPhoto() {
 function blankPodcast() {
   return { rundown: [], guests: [], sponsors: [], gear: [], notes: { titleOptions: '', summary: '', links: '', audioCues: [] } };
 }
+/* formats whose projects hold a whole show of episodes (js/models/show.model.js) */
+const SHOW_MODES = ['podcast'];
+/** fresh defaults for an episode's own sections */
+function epBlank(mode) {
+  const d = blankProjectRaw(mode, ''), o = {};
+  ShowModel.EP_KEYS.forEach(k => { if (d[k] !== undefined) o[k] = d[k]; });
+  if (mode === 'podcast') o.podcast = PodcastModel.blank();
+  return o;
+}
 function blankProject(mode = 'screenplay', title = 'Untitled') {
-  const p = blankProjectRaw(mode, title), rg = (typeof Prefs !== 'undefined' && REGIONS[Prefs.region]) ? Prefs.region : 'US', d = REGIONS[rg];
+  const p = blankProjectRaw(mode, title);
+  if (SHOW_MODES.includes(mode)) { ShowModel.attach(p, () => epBlank(mode), p.created); p.show.episodes[0].title = ''; }   // a new show starts with an untitled episode #1
+  const rg = (typeof Prefs !== 'undefined' && REGIONS[Prefs.region]) ? Prefs.region : 'US', d = REGIONS[rg];
   p.settings.region = rg; p.settings.currency = d.currency; if (rg !== 'US') { p.settings.dayHours = d.dayHours; p.settings.mealHours = d.mealHours; p.settings.turnaround = d.turnaround; }
   return p;
 }
@@ -385,12 +436,17 @@ function blankProjectRaw(mode, title) {
     sceneMeta: {}, revisions: [], snapshots: [], tags: [], shots: [], boards: [], days: [], people: [], locations: [], budget: [],
     stage: { plans: [] }, cues: [],
     casting: { roles: [] }, props: [], wardrobe: [], lookbook: { boards: [] }, takes: [], tasks: [], reports: {}, pitch: { theme: 'ink', slides: [] },
-    series: null, lined: [], photo: blankPhoto(), podcast: blankPodcast(), fin: null, shotTags: [], seqs: [],
+    series: null, show: null, lined: [], photo: blankPhoto(), podcast: blankPodcast(), fin: null, shotTags: [], seqs: [],
     story: null, writing: null, beats: { items: [], links: [] }, characters: { list: [], rels: [] }, storylines: [],
     settings: { sceneNumbers: false, sceneNumLock: false, multicam: false, rev: '', autoContd: true, zoom: 1, aspect: '16:9', currency: '$', contingency: 10 },
   };
 }
 function migrate(p) {
+  /* a show first: an older podcast project's work becomes its first episode, before anything else fills in */
+  if (SHOW_MODES.includes(p.mode) || (p.show && Array.isArray(p.show.episodes))) {
+    ShowModel.attach(p, () => epBlank(p.mode), Date.now()); ShowModel.purge(p.show, Date.now());
+    p.show.episodes.forEach(e => { if (e.data.podcast) { e.data.podcast = Object.assign(blankPodcast(), e.data.podcast); e.data.podcast.notes = Object.assign(blankPodcast().notes, e.data.podcast.notes || {}); } });
+  }
   p.settings = p.settings || {}; if (!p.settings.region) p.settings.region = 'US';
   const d = blankProject(p.mode, p.title);
   for (const k in d) if (p[k] === undefined) p[k] = d[k];

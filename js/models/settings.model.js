@@ -11,7 +11,7 @@
 const SettingsModel = (() => {
   /** [key, label, menu group, icon]. region.js renames a few labels in place to suit the region's terms. */
   const FEATURE_DEFS = [
-    ['overview', 'Overview', 'Project', 'layout'], ['brief', 'Shoot brief', 'Project', 'file'], ['bible', 'Series bible', 'Project', 'layers'],
+    ['overview', 'Overview', 'Project', 'layout'], ['episodes', 'Episodes', 'Project', 'layers'], ['brief', 'Shoot brief', 'Project', 'file'], ['bible', 'Series bible', 'Project', 'layers'],
     ['script', 'Script', 'Write', 'pen'], ['rundown', 'Episode rundown', 'Write', 'cue'], ['setups', 'Setups & looks', 'Write', 'grid'],
     ['story', 'Story & treatment', 'Write', 'book'], ['beats', 'Beat board', 'Write', 'sticky'], ['cards', 'Corkboard', 'Write', 'cards'], ['characters', 'Characters', 'Write', 'network'],
     ['breakdown', 'Breakdown', 'Prepare', 'tag'], ['shots', 'Shot list', 'Prepare', 'camera'], ['photoshots', 'Photo shot list', 'Prepare', 'camera'], ['board', 'Storyboard', 'Prepare', 'image'],
@@ -32,7 +32,7 @@ const SettingsModel = (() => {
     av: { label: 'Video / AV', desc: 'Two-column scripts, shots, storyboards, schedule.',
       on: ['overview', 'script', 'story', 'beats', 'cards', 'breakdown', 'shots', 'board', 'lookbook', 'props', 'live', 'schedule', 'callsheet', 'people', 'locations', 'budget', 'tasks', 'reports'] },
     podcast: { label: 'Podcast & Audio', desc: 'Episode rundown & clock, guest prep, sponsor reads, audio drama scripts, sound design.',
-      on: ['overview', 'rundown', 'script', 'story', 'beats', 'cards', 'characters', 'bible', 'breakdown', 'props', 'pitch', 'live', 'schedule', 'callsheet', 'people', 'locations', 'gear', 'budget', 'tasks', 'reports'] },
+      on: ['overview', 'episodes', 'rundown', 'script', 'story', 'beats', 'cards', 'characters', 'bible', 'breakdown', 'props', 'pitch', 'live', 'schedule', 'callsheet', 'people', 'locations', 'gear', 'budget', 'tasks', 'reports'] },
     photo: { label: 'Photography', desc: 'Brief, setups, photo shot list, run of show, gear, releases, selects.',
       on: ['overview', 'brief', 'setups', 'breakdown', 'photoshots', 'lookbook', 'props', 'live', 'schedule', 'runofshow', 'callsheet', 'people', 'locations', 'gear', 'compliance', 'selects', 'stage', 'budget', 'tasks', 'reports'] },
     writing: { label: 'Writing only', desc: 'Script, story & treatment, beat board, corkboard, characters, cast and pitch.', on: ['overview', 'script', 'story', 'beats', 'cards', 'characters', 'bible', 'people', 'pitch'] },
@@ -51,7 +51,7 @@ const SettingsModel = (() => {
   };
   /* ---------- tab folding: related sections share one menu entry with sub-tabs ---------- */
   const HUBS = [
-    { id: 'project', label: 'Project', icon: 'layout', members: ['overview', 'brief', 'bible', 'pitch'] },
+    { id: 'project', label: 'Project', icon: 'layout', members: ['overview', 'episodes', 'brief', 'bible', 'pitch'] },
     { id: 'write', label: 'Write', icon: 'pen', members: ['script', 'rundown', 'setups', 'story', 'beats', 'cards', 'characters'] },
     { id: 'visual', label: 'Visualize', icon: 'image', members: ['board', 'shots', 'photoshots', 'lookbook', 'stage'] },
     { id: 'elements', label: 'Breakdown', icon: 'tag', members: ['breakdown', 'props', 'locations', 'gear'] },
@@ -83,7 +83,7 @@ const SettingsModel = (() => {
   function featureSet(P, prefs) {
     const nav = P && P.settings && P.settings.nav, on = expandOn(nav && Array.isArray(nav.on) ? nav : prefs);
     on.add('overview');
-    if (P) { (FORMAT_NA[P.mode] || []).forEach(k => on.delete(k)); if (P.mode === 'photo') on.add('setups'); if (P.mode === 'podcast') { on.add('rundown'); on.add('gear'); } }   // required entries
+    if (P) { (FORMAT_NA[P.mode] || []).forEach(k => on.delete(k)); if (P.mode === 'photo') on.add('setups'); if (P.mode === 'podcast') { on.add('rundown'); on.add('gear'); } if (P.show) on.add('episodes'); else on.delete('episodes'); }   // required entries
     return on;
   }
   const featureLabel = (P, key) => (P && NAV_LABELS[P.mode] && NAV_LABELS[P.mode][key]) || (FEATURE_DEFS.find(f => f[0] === key) || [0, key])[1];

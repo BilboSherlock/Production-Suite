@@ -260,7 +260,7 @@ Views.rundown = function (root) {
   function draw() {
     const P = vm.P, tab = vm.tab;
     const head = h('div', { class: 'page-h' },
-      h('div', {}, h('h2', {}, P.title), h('div', { class: 'muted small', style: { marginTop: '4px' } }, `Podcast planner · ${vm.summary}`)),
+      h('div', {}, h('h2', {}, P.show ? ShowModel.label(P.show, ShowModel.cur(P)) : P.title), h('div', { class: 'muted small', style: { marginTop: '4px' } }, `${P.show ? P.title + ' · ' : 'Podcast planner · '}${vm.summary}`)),
       h('span', { class: 'grow' }),
       h('a', { class: 'btn', href: `#/p/${P.id}/live` }, icon('play', 15), 'Live desk'),
       h('a', { class: 'btn', href: `#/p/${P.id}/script` }, icon('pen', 15), vm.isVideo ? 'Open script' : 'Open audio script'));

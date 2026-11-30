@@ -83,7 +83,7 @@ function showShortcuts() {
 
 /* ---------------- router ---------------- */
 /* what the shell (rail, top bar, hub tabs) shows; when it is unchanged a refresh only redraws the content */
-const shellSig = (P, view) => JSON.stringify([P.id, P.title, P.mode, P.settings.region, view, window.Collab && Collab.sess ? 1 : 0,
+const shellSig = (P, view) => JSON.stringify([P.id, P.title, P.mode, P.settings.region, view, P.show ? P._ep : 0, window.Collab && Collab.sess ? 1 : 0,
   buildNav(P).map(g => [g.label, g.items.map(it => [it[0], it[1], it[2], it[3] ? it[3].members.includes(view) : 0])])]);
 /* scroll positions inside the content, so a redraw doesn't jump back to the top */
 function scrollState(root) {
@@ -123,7 +123,7 @@ const Router = {
     if (parts[0] === 'contacts') { Store.P = null; renderContacts(); document.title = 'Contacts — StudioBindahh'; return; }
     if (parts[0] === 'inventory') { Store.P = null; renderInventory(); document.title = 'Inventory — StudioBindahh'; return; }
     if (parts[0] === 'p' && Store.projects[parts[1]]) {
-      Store.P = Store.projects[parts[1]]; applyTerms(Store.P);
+      Store.P = Store.projects[parts[1]]; rememberedEpisode(Store.P); applyTerms(Store.P);
       if (parts[2] === 'wardrobe') { UI.itemTab = 'wardrobe'; parts[2] = 'props'; }
       if (parts[2] === 'casting') { UI.peopleTab = 'casting'; parts[2] = 'people'; }
       if (parts[2] === 'dpr') { UI.repTab = 'dpr'; if (parts[3]) UI.dprDay = parts[3]; parts[2] = 'reports'; parts[3] = ''; }
@@ -173,7 +173,7 @@ function renderShell(view, arg) {
   const grp = buildNav(P, { flat: true }).find(g => g.items.some(it => it[0] === view));
   const crumb = grp ? h('span', { class: 'crumb', 'aria-label': 'Current section' }, h('span', { class: 'cg' }, grp.label), icon('right', 12), h('b', {}, featureLabel(P, view))) : null;
   const syncBtn = h('button', { class: 'icon-btn', id: 'syncBtn', title: 'Sync', 'aria-label': 'Sync', onclick: () => Sync.panel() }, icon('cloud'), h('i', { id: 'syncDot', class: 'syncdot', style: { position: 'absolute', margin: '10px 0 0 -6px' } }));
-  const top = h('header', { id: 'topbar' }, title, h('span', { class: 'pill accent' }, MODE_LABEL[P.mode] || 'Screenplay'), regionChip(P), crumb, h('span', { class: 'grow' }),
+  const top = h('header', { id: 'topbar' }, title, h('span', { class: 'pill accent' }, MODE_LABEL[P.mode] || 'Screenplay'), episodeSwitcher(P), regionChip(P), crumb, h('span', { class: 'grow' }),
     cmdTrigger(),
     histOn ? h('span', { class: 'tb-group' }, hUndo, hRedo) : null,
     h('span', { id: 'savestate', role: 'status' }, h('i'), 'All changes saved'),

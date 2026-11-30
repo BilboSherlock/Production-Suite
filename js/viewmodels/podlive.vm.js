@@ -29,8 +29,9 @@ class PodLiveVM extends ViewModel {
    */
   _restore() {
     const P = this.P, c = this.clock, saved = P.live && P.live.days && P.live.days.podcast, L = PodLiveModel.read(P);
-    if (c.pid === P.id) { if (saved) c.markers = L.markers; return; }
-    c.pid = P.id; PodLiveModel.restore(c, L.rec, L.markers, this._fx.now());
+    const key = P.show ? ShowModel.key(P) : P.id;   // a show's clock belongs to the open episode
+    if (c.pid === key) { if (saved) c.markers = L.markers; return; }
+    c.pid = key; PodLiveModel.restore(c, L.rec, L.markers, this._fx.now());
   }
   /** the plan, read only (commands change it through _do) */
   get pd() { return (this._fx.read || PodcastModel.read)(this.P); }

@@ -81,7 +81,7 @@ class HomeVM extends ViewModel {
     if (C.inventory && f.inventory()) { out.inventory = InventoryModel.merge(f.inventory(), InventoryModel.normalize(C.inventory)); if (out.inventory) await f.saveInventory(); }
     if (C.projects) {
       let n = 0;
-      for (const x of C.projects) { if (!x || !Array.isArray(x.blocks)) continue; await f.add(HomeModel.unclash(f.migrate(x), f.projects())); n++; }
+      for (const x of C.projects) { if (!x || !(Array.isArray(x.blocks) || (x.show && Array.isArray(x.show.episodes)))) continue; await f.add(HomeModel.unclash(f.migrate(x), f.projects())); n++; }
       out.restored = n;
     } else if (C.project) {
       const p = f.migrate(C.project); if (!Array.isArray(p.blocks)) throw new Error('Not a StudioBindahh project');

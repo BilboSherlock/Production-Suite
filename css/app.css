@@ -1186,3 +1186,30 @@ tr.inv-clash td { background: #fdeaea; }
 .upd-bar { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; margin-top: 12px; }
 .upd-bar i { display: block; height: 100%; width: 3%; background: var(--accent); transition: width .2s; }
 .upd-bar[hidden] { display: none; }
+
+/* ---------- shows & episodes ---------- */
+.ep-switch { display: inline-flex; align-items: center; gap: 6px; max-width: 300px; height: 30px; padding: 0 9px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.ep-switch:hover { border-color: var(--accent); }
+.ep-switch .ep-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ep-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.ep-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; align-items: start; }
+.ep-col { background: var(--surface2); border: 1px solid var(--border); border-top: 3px solid var(--c, var(--border)); border-radius: var(--radius); padding: 8px; display: flex; flex-direction: column; gap: 7px; min-height: 90px; }
+.ep-col-h { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.ep-col-h b { flex: 1; }
+.ep-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 8px 8px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+.ep-card:hover { border-color: var(--accent); }
+.ep-card.cur { box-shadow: inset 3px 0 0 var(--accent); }
+.ep-card .icon-btn { width: 24px; height: 24px; }
+.ep-card-t { font-weight: 600; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.ep-cur td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.ep-sum { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.ep-cal-h { padding: 6px 8px; font-size: 12px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); background: var(--surface2); }
+.ep-cal-d { min-height: 92px; padding: 4px 5px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ep-cal-d:nth-child(7n) { border-right: 0; }
+.ep-cal-d.blank { background: var(--surface2); }
+.ep-cal-d.today > span { color: var(--accent); font-weight: 700; }
+.ep-chip { display: block; width: 100%; text-align: left; border: 0; border-radius: 2px; padding: 2px 5px; font: inherit; font-size: 11.5px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-chip.rel { background: var(--accent); color: var(--accent-t); }
+.ep-chip.rec { background: color-mix(in srgb, var(--warn) 22%, var(--surface)); color: var(--text); border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); }
+@media (max-width: 760px) { .ep-switch { max-width: 160px; } .ep-cal-d { min-height: 64px; } }

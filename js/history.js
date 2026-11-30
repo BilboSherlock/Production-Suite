@@ -16,12 +16,16 @@ const Hist = {
   stack: [], i: -1, active: false, pid: null, t: null, onchange: null,
   /* long strings (images as data URLs) are compared by length and tail, not in full */
   sig(v) { return JSON.stringify(v, (k, x) => (typeof x === 'string' && x.length > 400) ? x.length + ':' + x.slice(-24) : x) || ''; },
+  /* a show (js/models/show.model.js) is taken as its outline plus the OPEN episode's sections — so a step
+     never copies every episode, and switching episodes starts a fresh history (see selectEpisode) */
+  keys(P) { return P.show ? [...Object.keys(P), ...ShowModel.EP_KEYS] : Object.keys(P); },
+  get(P, k) { return k === 'show' ? ShowModel.outline(P.show) : P[k]; },
   take(P, prev) {
     const step = { parts: {}, sigs: {}, changed: !prev };
-    for (const k of Object.keys(P)) {
+    for (const k of Hist.keys(P)) {
       if (HIST_SKIP.has(k)) continue;
-      const sig = Hist.sig(P[k]), same = prev && prev.sigs[k] === sig;
-      step.sigs[k] = sig; step.parts[k] = same ? prev.parts[k] : deepShare(P[k]);
+      const v = Hist.get(P, k), sig = Hist.sig(v), same = prev && prev.sigs[k] === sig;
+      step.sigs[k] = sig; step.parts[k] = same ? prev.parts[k] : deepShare(v);
       if (!same) step.changed = true;
     }
     return step;
@@ -40,7 +44,7 @@ const Hist = {
     if (window.Collab && Collab.active(Store.P)) { toast('Undo is off during a live session, so nobody undoes other people’s work. Use Drafts or budget Versions to go back.', true); return; }
     Hist.flush(); const P = Store.P; if (!P || !Hist.can(d)) return;
     const from = Hist.stack[Hist.i]; Hist.i += d; const to = Hist.stack[Hist.i];
-    for (const k in to.parts) if (to.parts[k] !== from.parts[k]) P[k] = deepShare(to.parts[k]);   // only the sections that differ
+    for (const k in to.parts) if (to.parts[k] !== from.parts[k]) { if (k === 'show') ShowModel.restoreOutline(P, deepShare(to.parts[k]), () => epBlank(P.mode)); else P[k] = deepShare(to.parts[k]); }   // only the sections that differ
     Store.touch(); Hist.fire(); Router.refresh(); toast(d < 0 ? 'Undone' : 'Redone');
   },
 };
