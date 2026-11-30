@@ -317,6 +317,7 @@ Views.rundown = function (root) {
     const toolbar = h('div', { class: 'toolbar', style: { marginBottom: '14px' } },
       h('button', { class: 'btn primary', onclick: () => vm.addSegment() }, icon('plus', 15), `Add ${word}`),
       h('button', { class: 'btn', onclick: e => templateMenu(e.currentTarget) }, icon('grid', 15), 'Apply template…'),
+      vm.P.show ? h('button', { class: 'btn', onclick: e => fromShowMenu(e.currentTarget) }, icon('layers', 15), 'From the show…') : null,
       h('span', { class: 'small muted', style: { marginLeft: '8px' } }, free ? `Topics add up to ~${Math.round(vm.plannedMin)} min · aiming for ${vm.target || Math.round(vm.plannedMin)} min` : `Total Planned Run: ~${Math.round(vm.plannedMin)} minutes (${f(vm.plannedMin * 60)})`),
       h('span', { class: 'grow' }),
       h('button', { class: 'btn sm ghost', onclick: () => download(slugOf(vm.P.title) + '-rundown.csv', toCSV(vm.rundownCsv), 'text/csv') }, icon('download', 14), 'Export CSV'),
@@ -342,6 +343,28 @@ Views.rundown = function (root) {
     else list = h('div', { class: 'pod-seg-list', style: { display: 'flex', flexDirection: 'column', gap: '10px' } }, vm.rows.map(r => segCard(r.seg, r.idx, r.start, r.last)));
     return [recStrip(), toolbar, ...notes, list];
   }
+  /* a show's records, from this episode's tabs (js/show.js, js/models/showbook.model.js) */
+  function fromShowMenu(anchor) {
+    const s = new ShowVM(), segs = s.segments, ideas = s.openIdeas, done = msg => { vm.refresh(); toast(msg); };
+    menu(anchor, [
+      { head: 'Segment library' }, ...(segs.length ? segs.map(x => ({ label: x.title || 'Untitled segment', hint: x.dur ? x.dur + ' min' : '', onClick: () => { s.insertSegment(x.id); done('Added ' + (x.title || 'the segment')); } }))
+        : [{ label: 'Nothing saved yet — use ☆ on a segment', onClick: () => { } }]),
+      { head: 'Ideas backlog' }, ...(ideas.length ? ideas.slice(0, 12).map(i => ({ label: i.title || 'Untitled idea', hint: (ShowBook.IDEA_KINDS.find(k => k[0] === i.kind) || [])[1], onClick: () => { s.useIdeaHere(i.id); done('Idea added to the rundown'); } }))
+        : [{ label: 'No open ideas', onClick: () => { } }]),
+      { sep: true },
+      { label: 'Save this episode’s format as a template', icon: 'copy', onClick: () => { const t = s.saveTemplate(''); toast(`Saved “${t.name}” — find it under Show & episodes → Library`); } },
+    ]);
+  }
+  function guestListMenu(anchor) {
+    const s = new ShowVM(), here = new Set(vm.guests.map(g => g.showGuestId).filter(Boolean)), L = s.S.guests.filter(g => !here.has(g.id) && g.status !== 'Declined');
+    if (!L.length) return toast(s.S.guests.length ? 'Everyone on the guest list is on this episode already.' : 'The guest list is empty — add guests under Show & episodes → Guests, or with “Guest list” on a guest here.', true);
+    menu(anchor, L.map(g => ({ label: g.name || 'Unnamed guest', hint: g.status, onClick: () => { s.bookHere(g.id); vm.refresh(); toast(`${g.name || 'Guest'} added to this episode`); } })));
+  }
+  function dealMenu(anchor) {
+    const s = new ShowVM(), R = s.dealRows.filter(r => r.st.live);
+    if (!R.length) return toast('No current sponsor deals — add them under Show & episodes → Sponsors.', true);
+    menu(anchor, R.map(({ d, st }) => ({ label: d.name || 'Unnamed sponsor', hint: d.reads ? `${st.left} read${st.left === 1 ? '' : 's'} left` : d.slot, onClick: () => { s.placeHere(d.id); vm.refresh(); toast('Read added for ' + (d.name || 'the sponsor')); } })));
+  }
   function segCard(seg, idx, start, last) {
     const free = vm.isFree, vid = vm.isVideo, isCut = seg.status === 'Cut', set = k => e => vm.setSeg(seg.id, k, e.target.value);
     const top = h('div', { class: 'row', style: { gap: '12px', alignItems: 'center', marginBottom: '8px' } },
@@ -356,6 +379,7 @@ Views.rundown = function (root) {
       h('select', { class: 'inp sm', style: { width: 'auto', fontWeight: 600 }, onchange: set('status') }, opts(M.STATUS, seg.status)),
       free ? null : h('button', { class: 'icon-btn', title: 'Move up', disabled: idx === 0, onclick: () => vm.moveSeg(idx, -1) }, icon('up', 14)),
       free ? null : h('button', { class: 'icon-btn', title: 'Move down', disabled: !!last, onclick: () => vm.moveSeg(idx, 1) }, icon('down', 14)),
+      vm.P.show ? h('button', { class: 'icon-btn', title: 'Save to the show’s segment library', onclick: () => { new ShowVM().saveSegment(seg); toast('Saved to the segment library'); } }, icon('star', 14)) : null,
       h('button', { class: 'icon-btn danger', title: `Delete ${free ? 'topic' : 'segment'}`, onclick: async () => { if (await confirmBox(`Delete “${seg.title}”?`)) vm.removeSeg(seg.id); } }, icon('trash', 14)));
     const side = h('div', { style: { flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' } },
       h('div', {}, lbl('Audio cue / Stinger / Drop'), h('input', { class: 'inp sm', placeholder: 'e.g. Intro theme, sound bite, stinger', value: seg.cues || '', oninput: set('cues') })),
@@ -420,6 +444,7 @@ Views.rundown = function (root) {
     const gs = vm.guests, vid = vm.isVideo, free = vm.isFree;
     const bar = h('div', { class: 'toolbar', style: { marginBottom: '16px' } },
       h('button', { class: 'btn primary', onclick: () => vm.addGuest() }, icon('plus', 15), 'Add guest'),
+      vm.P.show ? h('button', { class: 'btn', onclick: e => guestListMenu(e.currentTarget) }, icon('users', 15), 'From the guest list…') : null,
       h('span', { class: 'small muted' }, `${gs.length} guest profile${gs.length === 1 ? '' : 's'} for this episode`), h('span', { class: 'grow' }),
       h('button', { class: 'btn sm ghost', onclick: () => copy(vm.guestsDigest, 'Guest interview notes copied') }, icon('copy', 14), 'Copy all questions'));
     if (!gs.length) return [bar, h('div', { class: 'empty' }, h('h3', {}, 'No interview guests added yet'),
@@ -432,6 +457,8 @@ Views.rundown = function (root) {
           h('span', { class: 'ico', style: { color: 'var(--accent)' } }, icon('user', 20)),
           h('input', { class: 'inp', style: { fontWeight: 700, fontSize: '17px', flex: 1 }, value: g.name, placeholder: 'Guest name…', oninput: set('name') }),
           h('input', { class: 'inp', style: { width: '100px' }, value: g.pronouns || '', placeholder: 'they/them', title: 'Pronouns', oninput: set('pronouns') }),
+          vm.P.show ? (g.showGuestId && vm.P.show.guests.some(x => x.id === g.showGuestId) ? h('span', { class: 'chip', title: 'On the show’s guest list' }, icon('check', 12), 'Guest list')
+            : h('button', { class: 'btn sm ghost', title: 'Add to the show’s guest list, to book again and keep their history', onclick: () => { const x = new ShowVM().adoptGuest(g.id); if (!x) return toast('Give the guest a name first.', true); vm.refresh(); toast('On the guest list'); } }, icon('plus', 13), 'Guest list')) : null,
           h('select', { class: 'inp sm', style: { width: 'auto', fontWeight: 600 }, title: `Guest ${vid ? 'appearance (audio & video)' : 'appearance'} release status`, onchange: set('release') }, opts(M.RELEASE, g.release, r => `Release: ${r}`)),
           h('button', { class: 'icon-btn danger', title: 'Delete guest', onclick: async () => { if (await confirmBox(`Remove guest ${g.name}?`)) vm.removeGuest(g.id); } }, icon('trash', 14))),
         h('div', { class: 'row wrap', style: { gap: '12px', marginBottom: '12px' } },
@@ -457,6 +484,7 @@ Views.rundown = function (root) {
     const ss = vm.sponsors, vid = vm.isVideo;
     const bar = h('div', { class: 'toolbar', style: { marginBottom: '16px' } },
       h('button', { class: 'btn primary', onclick: () => vm.addSponsor() }, icon('plus', 15), 'Add sponsor read'),
+      vm.P.show ? h('button', { class: 'btn', onclick: e => dealMenu(e.currentTarget) }, icon('dollar', 15), 'From a sponsor deal…') : null,
       h('span', { class: 'small muted' }, `${ss.length} ad read campaign${ss.length === 1 ? '' : 's'}`), h('span', { class: 'grow' }),
       h('button', { class: 'btn sm ghost', onclick: () => copy(vm.sponsorsText, 'All sponsor reads copied') }, icon('copy', 14), 'Copy all ad copy'));
     if (!ss.length) return [bar, h('div', { class: 'empty' }, h('h3', {}, 'No sponsor reads configured'),
@@ -470,6 +498,8 @@ Views.rundown = function (root) {
           h('input', { class: 'inp', style: { fontWeight: 700, fontSize: '16px', flex: 2 }, value: sp.name, placeholder: 'Sponsor / Brand name…', oninput: set('name') }),
           h('select', { class: 'inp sm', style: { flex: 1 }, onchange: set('slot') }, opts(M.SLOTS, sp.slot)),
           h('select', { class: 'inp sm', style: { width: '80px' }, onchange: set('duration') }, opts(M.LENGTHS.includes(sp.duration) ? M.LENGTHS : [sp.duration, ...M.LENGTHS], sp.duration)),
+          vm.P.show ? (sp.dealId && vm.P.show.deals.some(x => x.id === sp.dealId) ? h('span', { class: 'chip', title: 'Counted against the show’s sponsor deal' }, icon('check', 12), 'Deal')
+            : h('button', { class: 'btn sm ghost', title: 'Track this sponsor as a deal across episodes', onclick: () => { const x = new ShowVM().adoptRead(sp.id); if (!x) return toast('Give the sponsor a name first.', true); vm.refresh(); toast('Tracked as a deal'); } }, icon('plus', 13), 'Deal')) : null,
           h('label', { class: 'row small', style: { gap: '6px', fontWeight: 600, cursor: 'pointer' } }, h('input', { type: 'checkbox', checked: !!sp.recorded, onchange: set('recorded') }), 'Recorded'),
           h('button', { class: 'icon-btn danger', title: 'Delete sponsor', onclick: async () => { if (await confirmBox(`Remove sponsor read for ${sp.name}?`)) vm.removeSponsor(sp.id); } }, icon('trash', 14))),
         h('div', { class: 'row wrap', style: { gap: '12px', marginBottom: '12px' } },

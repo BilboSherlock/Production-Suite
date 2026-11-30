@@ -1212,4 +1212,7 @@ tr.inv-clash td { background: #fdeaea; }
 .ep-chip { display: block; width: 100%; text-align: left; border: 0; border-radius: 2px; padding: 2px 5px; font: inherit; font-size: 11.5px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ep-chip.rel { background: var(--accent); color: var(--accent-t); }
 .ep-chip.rec { background: color-mix(in srgb, var(--warn) 22%, var(--surface)); color: var(--text); border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); }
+.ep-ideas { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.ep-idea { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+.ep-idea textarea { resize: vertical; min-height: 30px; }
 @media (max-width: 760px) { .ep-switch { max-width: 160px; } .ep-cal-d { min-height: 64px; } }

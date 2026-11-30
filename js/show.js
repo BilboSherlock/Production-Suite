@@ -39,7 +39,7 @@ function episodeSwitcher(P) {
 
 /* ---------- dialogs ---------- */
 function newEpisodeDialog(vm, preset = {}) {
-  const S = vm.S, d = Object.assign({ kind: 'episode', season: Math.max(1, ...vm.seasons), title: '', release: vm.plan.suggest || '', format: true }, preset);
+  const S = vm.S, d = Object.assign({ kind: 'episode', season: Math.max(1, ...vm.seasons), title: '', release: vm.plan.suggest || '', from: 'format' }, preset);
   const fld = (t, el) => h('label', { class: 'fld' }, h('span', { class: 'lbl' }, t), el);
   const num = h('span', { class: 'small muted' });
   const showNum = () => { num.textContent = 'It will be ' + ShowModel.code(S, { kind: d.kind, season: d.season, number: ShowModel.nextNumber(S, d.kind, d.season) }) + '.'; };
@@ -49,11 +49,14 @@ function newEpisodeDialog(vm, preset = {}) {
       fld('Kind', h('select', { class: 'inp', onchange: e => { d.kind = e.target.value; showNum(); } }, ShowModel.KINDS.map(([k, l]) => h('option', { value: k, selected: k === d.kind }, l)))),
       S.numbering === 'seasons' ? fld('Season', h('input', { class: 'inp', type: 'number', min: 1, value: d.season, oninput: e => { d.season = Math.max(1, +e.target.value || 1); showNum(); } })) : h('span'),
       fld('Release date', h('input', { class: 'inp', type: 'date', value: d.release, oninput: e => { d.release = e.target.value; } }))),
-    h('label', { class: 'row small', style: { gap: '8px', margin: '4px 0 8px' } }, h('input', { type: 'checkbox', checked: d.format, onchange: e => { d.format = e.target.checked; } }),
-      `Start from the format of ${ShowModel.label(S, vm.cur)} — its rundown shape, sponsor slots, video plan, gear and music cues (not its content)`), num);
+    fld('Start from', h('select', { class: 'inp', onchange: e => { d.from = e.target.value; } },
+      h('option', { value: 'format', selected: d.from === 'format' }, `The format of ${ShowModel.label(S, vm.cur)}`),
+      vm.templates.map(t => h('option', { value: t.id, selected: d.from === t.id }, 'Template: ' + t.name)),
+      h('option', { value: 'blank', selected: d.from === 'blank' }, 'A blank episode'))),
+    h('p', { class: 'small muted', style: { margin: '4px 0 8px' } }, 'A format or template brings the rundown shape, sponsor slots, video plan, gear and music cues — not the content.'), num);
   showNum();
   modal({ title: 'New episode', body, buttons: [{ label: 'Cancel' }, { label: 'Create and open', primary: true, onClick: () => {
-    const { format, ...o } = d; const e = vm.add(o, format); Hist.reset(vm.P);
+    const { from, ...o } = d; const e = vm.add(o, from); Hist.reset(vm.P);
     location.hash = `#/p/${vm.P.id}/rundown`; Router.refresh(); toast('Created ' + vm.label(e));
   } }] });
 }
@@ -97,6 +100,79 @@ function combineDialog(vm) {
     h('div', { class: 'ct-list' }, L.map(p => h('label', { class: 'ct-row' }, h('input', { type: 'checkbox', checked: true, onchange: e => { if (e.target.checked) picks.add(p.id); else picks.delete(p.id); } }),
       h('div', { class: 'grow' }, h('b', {}, p.title), h('div', { class: 'small muted' }, p.series ? SeriesModel.epCode(p.series) : '')))))),
   buttons: [{ label: 'Cancel' }, { label: 'Combine', primary: true, onClick: () => { const n = vm.combine([...picks]); toast(`Added ${n} episode${n === 1 ? '' : 's'} to this show`); } }] });
+}
+
+/** a menu of episodes not recorded yet; pick(e) */
+function upcomingMenu(vm, anchor, pick, none = 'Every episode is recorded already — add a new one first.') {
+  const L = vm.upcoming; if (!L.length) return toast(none, true);
+  menu(anchor, L.map(e => ({ label: vm.label(e), hint: e.status + (e.release ? ' · ' + e.release : ''), on: e === vm.cur, onClick: () => pick(e) })));
+}
+function guestDialog(vm, id) {
+  if (!vm.guestOf(id)) return;
+  const body = h('div', { class: 'inv-form' });
+  const fld = (t, el, wide) => h('label', { class: 'fld' + (wide ? ' wide' : '') }, h('span', { class: 'lbl' }, t), el);
+  const inp = (g, k, ph, type = 'text') => h('input', { class: 'inp', type, value: g[k] || '', placeholder: ph, oninput: x => vm.setGuest(id, k, x.target.value) });
+  const ta = (g, k, ph) => h('textarea', { class: 'inp', rows: 2, placeholder: ph, oninput: x => vm.setGuest(id, k, x.target.value) }, g[k] || '');
+  const draw = () => {
+    const g = vm.guestOf(id); if (!g) return m.close();
+    const A = vm.appearancesOf(id);
+    morph(body, [
+      h('div', { class: 'inv-grid', 'data-key': 'f' },
+        fld('Name', inp(g, 'name', 'Full name')), fld('Pronouns', inp(g, 'pronouns', 'they/them')),
+        fld('Status', h('select', { class: 'inp', onchange: x => vm.setGuest(id, 'status', x.target.value) }, ShowBook.GUEST_STATUS.map(s => h('option', { selected: s === g.status }, s)))),
+        fld('Title / organisation', inp(g, 'title', 'e.g. Author of Signal'), true),
+        fld('Email', inp(g, 'email', 'name@example.com', 'email')), fld('Phone', inp(g, 'phone', '')), fld('Time zone / location', inp(g, 'timeZone', 'e.g. EST (UTC-5)')),
+        fld('Remote recording link', inp(g, 'link', 'https://…'), true),
+        fld('Short bio', ta(g, 'bio', 'Read on air when you introduce them'), true),
+        fld('Plugs & socials', ta(g, 'plugs', 'Website, handles, the book or show to mention'), true),
+        fld('Notes', ta(g, 'notes', 'How you know them, when to ask, what they’d be great for'), true)),
+      h('div', { class: 'pf-sec', 'data-key': 'apps' }, h('h4', {}, `Episodes · ${A.length}`),
+        A.length ? h('table', { class: 'tbl' }, h('tbody', {}, A.map(({ e, g: eg }) => h('tr', {},
+          h('td', {}, h('b', {}, vm.code(e)), ' ', e.title || 'Untitled'), h('td', { class: 'small' }, e.status), h('td', { class: 'small' }, e.release || ''),
+          h('td', { class: 'small' }, 'Release: ' + (eg.release || 'Needed')), h('td', { style: { width: '70px' } }, h('button', { class: 'btn sm', onclick: () => { m.close(); selectEpisode(vm.P, e.id); UI.podTab = 'guests'; location.hash = `#/p/${vm.P.id}/rundown`; } }, 'Open'))))))
+          : h('p', { class: 'small muted' }, 'Not on an episode yet.'),
+        h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } },
+          h('button', { class: 'btn sm', onclick: x => upcomingMenu(vm, x.currentTarget, e => { vm.book(id, e.id); toast(`${g.name || 'Guest'} is on ${vm.code(e)}`); }) }, icon('calendar', 14), 'Book on an episode…'),
+          A.length ? h('button', { class: 'btn sm', title: 'Copy name, title, bio, plugs, link and time zone into the episodes not recorded yet', onclick: () => { const n = vm.pushProfile(id).length; toast(n ? `Updated ${n} upcoming episode${n === 1 ? '' : 's'}` : 'No upcoming episodes to update'); } }, icon('rotate', 14), 'Update upcoming episodes') : null))]);
+  };
+  const off = vm.subscribe(draw);
+  const m = modal({ title: 'Guest', body, wide: true, onClose: () => { off(); vm.refresh(); }, buttons: [
+    { label: 'Remove from the list', danger: true, onClick: async () => { const g = vm.guestOf(id); if (await confirmBox(`Remove ${g.name || 'this guest'} from the guest list? Their episodes keep their own copy.`, 'Remove')) { vm.removeGuest(id); m.close(); } return false; } },
+    { label: 'Done', primary: true }] });
+  draw();
+}
+function dealDialog(vm, id) {
+  if (!vm.dealOf(id)) return;
+  const body = h('div', { class: 'inv-form' });
+  const fld = (t, el, wide) => h('label', { class: 'fld' + (wide ? ' wide' : '') }, h('span', { class: 'lbl' }, t), el);
+  const inp = (d, k, ph, type = 'text', ev = 'oninput') => h('input', { class: 'inp', type, value: d[k] === 0 ? '' : d[k] || '', placeholder: ph, min: type === 'number' ? 0 : null, [ev]: x => vm.setDeal(id, k, x.target.value) });
+  const ta = (d, k, ph, rows = 2) => h('textarea', { class: 'inp', rows, placeholder: ph, oninput: x => vm.setDeal(id, k, x.target.value) }, d[k] || '');
+  const sel = (d, k, list) => h('select', { class: 'inp', onchange: x => vm.setDeal(id, k, x.target.value) }, (list.includes(d[k]) ? list : [d[k], ...list]).map(v => h('option', { selected: v === d[k] }, v)));
+  const draw = () => {
+    const d = vm.dealOf(id); if (!d) return m.close();
+    const R = vm.readsOf(id), st = vm.dealRows.find(r => r.d === d).st;
+    morph(body, [
+      h('div', { class: 'inv-grid', 'data-key': 'f' },
+        fld('Sponsor', inp(d, 'name', 'Brand name')), fld('Contact', inp(d, 'contact', 'Who you deal with')), fld('Email', inp(d, 'email', '', 'email')),
+        fld('Reads sold', inp(d, 'reads', '0 = open-ended', 'number', 'onchange')), fld('Rate per read', inp(d, 'rate', '0', 'number', 'onchange')), fld('Reads invoiced', inp(d, 'invoiced', '0', 'number', 'onchange')),
+        fld('Runs from', inp(d, 'start', '', 'date', 'onchange')), fld('Runs until', inp(d, 'end', '', 'date', 'onchange')), h('span'),
+        fld('Slot', sel(d, 'slot', PodcastModel.SLOTS)), fld('Length', sel(d, 'duration', PodcastModel.LENGTHS)), fld('Promo code', inp(d, 'code', 'e.g. PODCAST20')),
+        fld('Landing page', inp(d, 'url', 'brand.com/podcast'), true),
+        fld('Talking points', ta(d, 'points', 'What every read must say'), true),
+        fld('Ad copy', ta(d, 'copy', 'The read, word for word (or leave it to the host)', 4), true),
+        fld('Notes', ta(d, 'notes', 'Contract terms, approvals, who signs off the read'), true)),
+      h('div', { class: 'pf-sec', 'data-key': 'reads' }, h('h4', {}, `Reads · ${st.placed} placed${d.reads ? ` of ${d.reads}` : ''} · ${st.recorded} recorded · ${st.published} published`),
+        R.length ? h('table', { class: 'tbl' }, h('tbody', {}, R.map(({ e, s }) => h('tr', {}, h('td', {}, h('b', {}, vm.code(e)), ' ', e.title || 'Untitled'), h('td', { class: 'small' }, s.slot), h('td', { class: 'small' }, e.status), h('td', { class: 'small' }, s.recorded ? 'Recorded' : 'Not recorded')))))
+          : h('p', { class: 'small muted' }, 'No reads placed yet.'),
+        h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } },
+          h('button', { class: 'btn sm', onclick: x => upcomingMenu(vm, x.currentTarget, e => { vm.place(id, e.id); toast(`Read placed in ${vm.code(e)}`); }) }, icon('plus', 14), 'Place a read in an episode…'),
+          st.toInvoice ? h('button', { class: 'btn sm', onclick: () => { vm.markInvoiced(id); toast('Marked as invoiced'); } }, icon('check', 14), `Mark ${st.toInvoice} published read${st.toInvoice === 1 ? '' : 's'} invoiced${st.due ? ` (${money(st.due)})` : ''}`) : null))]);
+  };
+  const off = vm.subscribe(draw);
+  const m = modal({ title: 'Sponsor deal', body, wide: true, onClose: () => { off(); vm.refresh(); }, buttons: [
+    { label: 'Delete deal', danger: true, onClick: async () => { const d = vm.dealOf(id); if (await confirmBox(`Delete the ${d.name || 'sponsor'} deal? Reads already in episodes stay there.`)) { vm.removeDeal(id); m.close(); } return false; } },
+    { label: 'Done', primary: true }] });
+  draw();
 }
 
 /* ---------- the Episodes page ---------- */
@@ -167,6 +243,85 @@ Views.episodes = function (root) {
       h('div', { class: 'row', 'data-key': 'add', style: { marginTop: '10px', gap: '8px' } }, h('button', { class: 'btn', onclick: () => vm.addHost({ name: '' }) }, icon('plus', 14), 'Add a host'),
         cast.length ? h('button', { class: 'btn', onclick: e => menu(e.currentTarget, cast.map(c => ({ label: c.name, hint: c.role || '', onClick: () => vm.addHost({ name: c.name, personId: c.id }) }))) }, icon('users', 14), 'From cast & guests') : null)];
   }
+  function guestsTab() {
+    const R = vm.guestRows, n = vm.unlisted;
+    return [h('div', { class: 'row wrap', 'data-key': 'gbar', style: { gap: '8px', marginBottom: '10px' } },
+        h('button', { class: 'btn primary', onclick: () => guestDialog(vm, vm.addGuest({}).id) }, icon('plus', 14), 'Add a guest'),
+        h('input', { class: 'inp', value: vm.f.gq, placeholder: 'Search guests…', style: { width: '200px' }, oninput: e => vm.setFilter({ gq: e.target.value }) }),
+        h('select', { class: 'inp', style: { width: 'auto' }, onchange: e => vm.setFilter({ gstatus: e.target.value }) }, h('option', { value: '' }, 'Every status'), ShowBook.GUEST_STATUS.map(s => h('option', { selected: s === vm.f.gstatus }, s))),
+        h('span', { class: 'grow' }),
+        n ? h('button', { class: 'btn', title: 'Add the guests already booked on episodes to the list, matching names', onclick: () => { const r = vm.collectGuests(); toast(`${r.added} added to the guest list · ${r.linked} appearance${r.linked === 1 ? '' : 's'} linked`); } }, icon('users', 14), `Collect ${n} guest${n === 1 ? '' : 's'} from episodes`) : null),
+      R.length ? h('table', { class: 'tbl', 'data-key': 'guests' }, h('thead', {}, h('tr', {}, ['Guest', 'Status', 'Episodes', 'Next', 'Releases', ''].map(x => h('th', {}, x)))),
+        h('tbody', {}, R.map(({ g, apps, done, next, release }) => h('tr', { 'data-key': g.id, class: 'inv-row', onclick: x => { if (!x.target.closest('button,select')) guestDialog(vm, g.id); } },
+          h('td', {}, h('b', {}, g.name || 'Unnamed guest'), g.title ? h('div', { class: 'small muted' }, g.title) : null),
+          h('td', { style: { width: '140px' } }, h('select', { class: 'cell', style: { color: ShowBook.GUEST_TONE[g.status], fontWeight: 600 }, onchange: x => vm.setGuest(g.id, 'status', x.target.value) }, ShowBook.GUEST_STATUS.map(s => h('option', { selected: s === g.status }, s)))),
+          h('td', { class: 'small' }, apps.length ? `${done.length} recorded${apps.length > done.length ? ` · ${apps.length - done.length} booked` : ''} — ${apps.slice(-4).map(a => vm.code(a.e)).join(', ')}` : '—'),
+          h('td', { class: 'small' }, next ? `${vm.code(next.e)}${next.e.recorded ? ' · recording ' + next.e.recorded : ''}` : ''),
+          h('td', { class: 'small', style: { color: release === 'Needed' ? 'var(--danger)' : release === 'Sent' ? 'var(--warn)' : '' } }, release ? (release === 'Signed' ? 'All signed' : release === 'Sent' ? 'Sent, not signed' : 'Needed') : ''),
+          h('td', { style: { width: '44px' } }, ibtn('calendar', 'Book on an episode', x => upcomingMenu(vm, x.currentTarget, e => { vm.book(g.id, e.id); toast(`${g.name || 'Guest'} is on ${vm.code(e)}`); })))))))
+        : h('div', { class: 'empty', 'data-key': 'none' }, h('h3', {}, vm.S.guests.length ? 'Nobody matches' : 'No guests yet'),
+          h('p', {}, 'Everyone who has been on the show, is booked, or is on your wish list — with their history, bookings and release forms across every episode.'))];
+  }
+  function dealsTab() {
+    const R = vm.dealRows, T = vm.dealTotals;
+    return [h('div', { class: 'sum', 'data-key': 'dsum', style: { marginBottom: '12px' } },
+        h('div', {}, h('span', {}, 'Reads left to place'), h('b', {}, String(T.left))), h('div', {}, h('span', {}, 'Published, not invoiced'), h('b', {}, String(T.toInvoice))),
+        h('div', {}, h('span', {}, 'To invoice'), h('b', { style: { color: T.due ? 'var(--accent)' : '' } }, money(T.due))), h('div', {}, h('span', {}, 'Booked value'), h('b', {}, money(T.value)))),
+      h('div', { class: 'row', 'data-key': 'dbar', style: { gap: '8px', marginBottom: '10px' } }, h('button', { class: 'btn primary', onclick: () => dealDialog(vm, vm.addDeal({}).id) }, icon('plus', 14), 'Add a sponsor deal'),
+        h('span', { class: 'small muted' }, 'A deal is sold once and placed as reads across episodes; each read keeps its own recorded tick.')),
+      R.length ? h('table', { class: 'tbl', 'data-key': 'deals' }, h('thead', {}, h('tr', {}, ['Sponsor', 'Runs', 'Placed', 'Recorded', 'Published', 'To invoice', ''].map(x => h('th', {}, x)))),
+        h('tbody', {}, R.map(({ d, st }) => h('tr', { 'data-key': d.id, class: 'inv-row', style: { opacity: st.live ? 1 : .6 }, onclick: x => { if (!x.target.closest('button')) dealDialog(vm, d.id); } },
+          h('td', {}, h('b', {}, d.name || 'Unnamed sponsor'), d.code ? h('div', { class: 'small muted mono' }, d.code) : null),
+          h('td', { class: 'small' }, d.start || d.end ? `${d.start || '…'} → ${d.end || '…'}` : 'Open-ended'),
+          h('td', { class: 'small' }, d.reads ? `${st.placed} of ${d.reads}${st.left ? ` · ${st.left} left` : ''}` : String(st.placed)),
+          h('td', { class: 'small' }, String(st.recorded)), h('td', { class: 'small' }, String(st.published)),
+          h('td', { class: 'small' }, st.toInvoice ? `${st.toInvoice} read${st.toInvoice === 1 ? '' : 's'}${st.due ? ' · ' + money(st.due) : ''}` : '—'),
+          h('td', { style: { width: '44px' } }, ibtn('plus', 'Place a read in an episode', x => upcomingMenu(vm, x.currentTarget, e => { vm.place(d.id, e.id); toast(`Read placed in ${vm.code(e)}`); })))))))
+        : h('div', { class: 'empty', 'data-key': 'none' }, h('h3', {}, 'No sponsor deals yet'), h('p', {}, 'Track what each sponsor bought, where the reads go, what has aired and what to invoice.'))];
+  }
+  function ideasTab() {
+    const L = vm.ideaList, Pk = vm.parked, draft = { title: '', kind: 'topic' };
+    const addIt = () => { if (!draft.title.trim()) return; vm.addIdea({ title: draft.title.trim(), kind: draft.kind }); };
+    const q = h('input', { class: 'inp', placeholder: 'A topic, a guest to ask, an episode idea… (Enter to add)', style: { flex: 1, minWidth: '240px' }, oninput: e => { draft.title = e.target.value; }, onkeydown: e => { if (e.key === 'Enter') addIt(); } });
+    return [h('div', { class: 'row wrap', 'data-key': 'iadd', style: { gap: '8px', marginBottom: '10px' } }, q,
+        h('select', { class: 'inp', style: { width: 'auto' }, onchange: e => { draft.kind = e.target.value; } }, ShowBook.IDEA_KINDS.map(([k, l]) => h('option', { value: k }, l))),
+        h('button', { class: 'btn primary', onclick: addIt }, icon('plus', 14), 'Add idea')),
+      Pk.length ? h('div', { class: 'csalert info', 'data-key': 'parked' }, h('b', {}, 'Tangents parked during recordings'),
+        Pk.map(({ e, s }) => h('div', { class: 'row', style: { gap: '8px', marginTop: '6px' } }, h('span', { class: 'grow' }, `${s.title} `, h('span', { class: 'muted small' }, `· from ${vm.code(e)}`)),
+          h('button', { class: 'btn sm', onclick: () => { vm.keepParked(e.id, s.id); toast('Kept as an idea'); } }, 'Keep as an idea'), h('button', { class: 'btn sm ghost', onclick: () => vm.dismissParked(e.id, s.id) }, 'Dismiss')))) : null,
+      h('div', { class: 'row wrap', 'data-key': 'ibar', style: { gap: '8px', marginBottom: '10px' } },
+        h('div', { class: 'seg' }, ['Open', 'Used', 'Dropped', ''].map(s => h('button', { class: vm.f.istatus === s ? 'on' : '', onclick: () => vm.setFilter({ istatus: s }) }, s || 'All'))),
+        h('input', { class: 'inp', value: vm.f.iq, placeholder: 'Search ideas…', style: { width: '200px' }, oninput: e => vm.setFilter({ iq: e.target.value }) })),
+      L.length ? h('div', { class: 'ep-ideas', 'data-key': 'ideas' }, L.map(i => { const from = i.from && vm.episode(i.from), used = i.usedIn && vm.episode(i.usedIn);
+        return h('div', { class: 'ep-idea', 'data-key': i.id },
+          h('div', { class: 'row', style: { gap: '6px' } }, h('input', { class: 'cell', style: { fontWeight: 600, flex: 1 }, value: i.title, placeholder: 'Idea', oninput: e => vm.setIdea(i.id, 'title', e.target.value) }),
+            h('select', { class: 'cell', style: { width: 'auto' }, onchange: e => vm.setIdea(i.id, 'kind', e.target.value) }, ShowBook.IDEA_KINDS.map(([k, l]) => h('option', { value: k, selected: k === i.kind }, l))),
+            h('select', { class: 'cell', style: { width: 'auto' }, onchange: e => vm.setIdea(i.id, 'status', e.target.value) }, ShowBook.IDEA_STATUS.map(s => h('option', { selected: s === i.status }, s))),
+            ibtn('right', 'Use in an episode', x => upcomingMenu(vm, x.currentTarget, e => { vm.useIdea(i.id, e.id); toast(`Added to ${vm.code(e)}’s rundown`); })),
+            ibtn('trash', 'Delete idea', () => vm.removeIdea(i.id), 'danger')),
+          h('textarea', { class: 'cell', rows: 1, placeholder: 'Notes, angles, links…', oninput: e => vm.setIdea(i.id, 'notes', e.target.value) }, i.notes),
+          from || used ? h('div', { class: 'small muted' }, [from ? `Parked in ${vm.code(from)}` : '', used ? `Used in ${vm.code(used)}` : ''].filter(Boolean).join(' · ')) : null); }))
+        : h('div', { class: 'empty', 'data-key': 'none' }, h('h3', {}, vm.S.ideas.length ? 'Nothing here' : 'No ideas yet'), h('p', {}, 'Park topics, guests to ask and episode ideas here; send one to an episode’s rundown when its time comes.'))];
+  }
+  function libraryTab() {
+    const T = vm.templates, G = vm.segments, cur = vm.cur;
+    return [h('h3', { 'data-key': 'th', style: { margin: '0 0 8px' } }, 'Episode templates'),
+      h('p', { class: 'small muted', 'data-key': 'tp', style: { marginTop: 0 } }, 'A template is an episode’s format — its rundown shape, sponsor slots, video plan, gear and music cues — to start new episodes from. Use one per kind of episode: interview, solo, panel, live show.'),
+      T.length ? h('table', { class: 'tbl', 'data-key': 'tpl' }, h('tbody', {}, T.map(t => h('tr', { 'data-key': t.id },
+        h('td', {}, h('input', { class: 'cell', style: { fontWeight: 600 }, value: t.name, oninput: e => vm.setTemplate(t.id, 'name', e.target.value) }), h('div', { class: 'small muted' }, t.desc || ShowBook.summary(t))),
+        h('td', { style: { width: '190px' } }, h('button', { class: 'btn sm', onclick: () => newEpisodeDialog(vm, { from: t.id }) }, icon('plus', 13), 'New episode from this')),
+        h('td', { style: { width: '44px' } }, ibtn('trash', 'Delete template', async () => { if (await confirmBox(`Delete the template “${t.name}”?`)) vm.removeTemplate(t.id); }, 'danger'))))))
+        : null,
+      h('button', { class: 'btn', 'data-key': 'tsave', style: { margin: '8px 0 22px' }, onclick: () => { const t = vm.saveTemplate(''); toast(`Saved “${t.name}” — rename it here`); } }, icon('copy', 14), `Save ${vm.code(cur)}’s format as a template`),
+      h('h3', { 'data-key': 'sh', style: { margin: '0 0 8px' } }, 'Segment library'),
+      h('p', { class: 'small muted', 'data-key': 'sp', style: { marginTop: 0 } }, 'Recurring segments — the cold open, listener mail, the quick-fire round. Save one from any rundown with its ☆ button, then add it to an episode from the rundown’s “From the show” menu.'),
+      G.length ? h('table', { class: 'tbl', 'data-key': 'segs' }, h('tbody', {}, G.map(s => h('tr', { 'data-key': s.id },
+        h('td', {}, h('input', { class: 'cell', style: { fontWeight: 600 }, value: s.title, oninput: e => vm.setSegment(s.id, 'title', e.target.value) }), s.bullets ? h('div', { class: 'small muted ep-sum' }, s.bullets.split('\n')[0]) : null),
+        h('td', { style: { width: '90px' } }, h('input', { class: 'cell', type: 'number', min: 0, step: 0.5, value: s.dur, title: 'Minutes', onchange: e => vm.setSegment(s.id, 'dur', e.target.value) })),
+        h('td', { style: { width: '170px' } }, h('button', { class: 'btn sm', onclick: () => { vm.insertSegment(s.id); toast(`Added to ${vm.code(cur)}’s rundown`); } }, icon('plus', 13), `Add to ${vm.code(cur)}`)),
+        h('td', { style: { width: '44px' } }, ibtn('trash', 'Remove from the library', () => vm.removeSegment(s.id), 'danger'))))))
+        : h('p', { class: 'small muted', 'data-key': 'snone' }, 'No saved segments yet.')];
+  }
   function binTab() {
     const B = vm.bin;
     return B.length ? [h('p', { class: 'small muted', 'data-key': 'intro', style: { marginTop: 0 } }, `Deleted episodes stay here for ${ShowModel.BIN_DAYS} days.`),
@@ -177,7 +332,7 @@ Views.episodes = function (root) {
   }
   function draw() {
     const St = vm.stats, Pl = vm.plan, tab = vm.tab, L = vm.linked;
-    morph(wrap, [pageShell('Episodes', 'Every episode of the show — plan them on the board, schedule releases, and choose who is on the mic.',
+    morph(wrap, [pageShell('Show & episodes', 'Every episode of the show, and what the show keeps across them: guests, sponsors, ideas and templates.',
       h('button', { class: 'btn', onclick: settings }, icon('gear', 15), 'Numbering & schedule'),
       h('button', { class: 'btn primary', onclick: () => newEpisodeDialog(vm) }, icon('plus', 15), 'New episode')),
       L.length ? h('div', { class: 'csalert info', 'data-key': 'combine' }, `${L.length} other project${L.length === 1 ? ' is' : 's are'} in this series. `, h('a', { href: '#', onclick: e => { e.preventDefault(); combineDialog(vm); } }, 'Combine them into this show')) : null,
@@ -186,13 +341,15 @@ Views.episodes = function (root) {
         h('div', {}, h('span', {}, 'Published'), h('b', {}, String(St.published))),
         h('div', {}, h('span', {}, 'Next release'), h('b', { style: { fontSize: '17px' } }, Pl.next ? `${vm.code(Pl.next)} · ${Pl.next.release}` : '—'))),
       h('div', { class: 'row wrap', 'data-key': 'bar', style: { marginBottom: '12px', gap: '8px' } },
-        h('div', { class: 'seg' }, [['board', 'Board'], ['list', 'List'], ['calendar', 'Calendar'], ['hosts', `Hosts (${vm.roster.length})`], ['bin', `Bin${vm.bin.length ? ` (${vm.bin.length})` : ''}`]].map(([k, l]) => h('button', { class: tab === k ? 'on' : '', onclick: () => vm.setTab(k) }, l))),
+        ...[[['board', 'Board'], ['list', 'List'], ['calendar', 'Calendar']],
+          [['guests', `Guests${vm.S.guests.length ? ` (${vm.S.guests.length})` : ''}`], ['deals', `Sponsors${vm.S.deals.length ? ` (${vm.S.deals.length})` : ''}`], ['ideas', `Ideas${vm.openIdeas.length ? ` (${vm.openIdeas.length})` : ''}`], ['library', 'Library'], ['hosts', `Hosts (${vm.roster.length})`]],
+          [['bin', `Bin${vm.bin.length ? ` (${vm.bin.length})` : ''}`]]].map(G => h('div', { class: 'seg' }, G.map(([k, l]) => h('button', { class: tab === k ? 'on' : '', onclick: () => vm.setTab(k) }, l)))),
         tab === 'board' || tab === 'list' ? [
           h('input', { class: 'inp', value: vm.f.q, placeholder: 'Search episodes…', style: { width: '200px' }, oninput: e => vm.setFilter({ q: e.target.value }) }),
           h('select', { class: 'inp', style: { width: 'auto' }, onchange: e => vm.setFilter({ kind: e.target.value }) }, h('option', { value: '' }, 'All kinds'), ShowModel.KINDS.map(([k, l]) => h('option', { value: k, selected: k === vm.f.kind }, l))),
           vm.S.numbering === 'seasons' ? h('select', { class: 'inp', style: { width: 'auto' }, onchange: e => vm.setFilter({ season: +e.target.value }) }, h('option', { value: 0 }, 'All seasons'), vm.seasons.map(s => h('option', { value: s, selected: s === +vm.f.season }, 'Season ' + s))) : null,
           h('span', { class: 'grow' }), h('span', { class: 'small muted' }, vm.countText)] : null),
-      h('div', { 'data-key': 'body:' + tab }, tab === 'list' ? listTab() : tab === 'calendar' ? calendarTab() : tab === 'hosts' ? hostsTab() : tab === 'bin' ? binTab() : boardTab())]);
+      h('div', { 'data-key': 'body:' + tab }, tab === 'list' ? listTab() : tab === 'calendar' ? calendarTab() : tab === 'guests' ? guestsTab() : tab === 'deals' ? dealsTab() : tab === 'ideas' ? ideasTab() : tab === 'library' ? libraryTab() : tab === 'hosts' ? hostsTab() : tab === 'bin' ? binTab() : boardTab())]);
   }
   return bindView(vm, draw);
 };

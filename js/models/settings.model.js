@@ -11,7 +11,7 @@
 const SettingsModel = (() => {
   /** [key, label, menu group, icon]. region.js renames a few labels in place to suit the region's terms. */
   const FEATURE_DEFS = [
-    ['overview', 'Overview', 'Project', 'layout'], ['episodes', 'Episodes', 'Project', 'layers'], ['brief', 'Shoot brief', 'Project', 'file'], ['bible', 'Series bible', 'Project', 'layers'],
+    ['overview', 'Overview', 'Project', 'layout'], ['episodes', 'Show & episodes', 'Project', 'layers'], ['brief', 'Shoot brief', 'Project', 'file'], ['bible', 'Series bible', 'Project', 'layers'],
     ['script', 'Script', 'Write', 'pen'], ['rundown', 'Episode rundown', 'Write', 'cue'], ['setups', 'Setups & looks', 'Write', 'grid'],
     ['story', 'Story & treatment', 'Write', 'book'], ['beats', 'Beat board', 'Write', 'sticky'], ['cards', 'Corkboard', 'Write', 'cards'], ['characters', 'Characters', 'Write', 'network'],
     ['breakdown', 'Breakdown', 'Prepare', 'tag'], ['shots', 'Shot list', 'Prepare', 'camera'], ['photoshots', 'Photo shot list', 'Prepare', 'camera'], ['board', 'Storyboard', 'Prepare', 'image'],

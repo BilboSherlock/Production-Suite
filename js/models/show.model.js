@@ -56,6 +56,7 @@ const ShowModel = (() => {
       P.show.episodes.push(episode({ title: P.title || '', season: +se.season || 1, number: +se.ep || 1, status: 'Idea', created: P.created || now, updated: P.updated || now }, data));
     }
     const S = P.show; S.roster = Array.isArray(S.roster) ? S.roster : []; if (!['plain', 'seasons'].includes(S.numbering)) S.numbering = 'plain'; S.cadence = +S.cadence || 0; S.combined = Array.isArray(S.combined) ? S.combined : [];
+    ['guests', 'deals', 'ideas', 'segments', 'templates'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });   // show records: js/models/showbook.model.js
     S.episodes.forEach(e => fill(e, blank));
     if (!live(S).length) S.episodes.push(episode({ created: now, updated: now }, fill({ data: {} }, blank).data));
     EP_KEYS.forEach(k => {
@@ -136,7 +137,7 @@ const ShowModel = (() => {
     if (d.podcast) {
       out.podcast = Object.assign(out.podcast || {}, {
         format: p.format, medium: p.medium, target: p.target,
-        rundown: (p.rundown || []).map(s => Object.assign(s, { id: newId(), status: 'Planned', guestId: '', sponsorId: '', bullets: '', notes: '' })),
+        rundown: (p.rundown || []).map(s => { delete s.parked; delete s.kept; return Object.assign(s, { id: newId(), status: 'Planned', guestId: '', sponsorId: '', bullets: '', notes: '' }); }),
         sponsors: (p.sponsors || []).map(s => Object.assign(s, { id: newId(), recorded: false })),
         gear: (p.gear || []).map(g => Object.assign(g, { id: newId(), book: '', status: g.inv ? 'Reserved' : g.status })),
         guests: [], video: p.video,

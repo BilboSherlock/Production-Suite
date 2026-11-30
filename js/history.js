@@ -45,7 +45,10 @@ const Hist = {
     Hist.flush(); const P = Store.P; if (!P || !Hist.can(d)) return;
     const from = Hist.stack[Hist.i]; Hist.i += d; const to = Hist.stack[Hist.i];
     for (const k in to.parts) if (to.parts[k] !== from.parts[k]) { if (k === 'show') ShowModel.restoreOutline(P, deepShare(to.parts[k]), () => epBlank(P.mode)); else P[k] = deepShare(to.parts[k]); }   // only the sections that differ
-    Store.touch(); Hist.fire(); Router.refresh(); toast(d < 0 ? 'Undone' : 'Redone');
+    Store.touch();
+    /* saving stamps the open episode's time on a show's outline: take that into this step, so it isn't recorded as a new edit (which would drop the redo) */
+    clearTimeout(Hist.t); Hist.t = null; Hist.stack[Hist.i] = Hist.take(P, Hist.stack[Hist.i]);
+    Hist.fire(); Router.refresh(); toast(d < 0 ? 'Undone' : 'Redone');
   },
 };
 

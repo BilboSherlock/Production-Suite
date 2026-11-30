@@ -386,10 +386,13 @@ const Store = {
     try { await DB.open(); (await DB.all()).forEach(p => { Store.projects[p.id] = migrate(p); }); }
     catch (e) { Store.persist = false; console.warn('Persistent storage unavailable', e); }
   },
+  /** episodes other than the open one were changed (a guest booked, a read placed): write them on the next save */
+  touchEpisodes(list) { const t = Date.now(); (list || []).forEach(e => { if (e && e.data) { DB.saved.delete(e.data); e.updated = t; } }); },
   touch() {
     const P = Store.P; if (!P) return;
     P.updated = Date.now(); Store.dirty = true;
-    if (P.show) { const e = ShowModel.cur(P); if (e) { e.updated = P.updated; DB.saved.delete(e.data); } }   // the open episode is written on the next save setSaveState('saving'); if (Hist.active) Hist.note(); if (window.Collab) Collab.onLocalChange(P);
+    if (P.show) { const e = ShowModel.cur(P); if (e) { e.updated = P.updated; DB.saved.delete(e.data); } }   // the open episode is written on the next save
+    setSaveState('saving'); if (Hist.active) Hist.note(); if (window.Collab) Collab.onLocalChange(P);
     clearTimeout(Store._t); Store._t = setTimeout(Store.flush, 450);
   },
   /* writes the open project. Switching sections only writes when something changed (a whole-project
