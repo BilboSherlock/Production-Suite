@@ -11,7 +11,7 @@
    a section that did not change shares its copy with the step before, so memory only
    grows by what was edited. */
 const deepShare = v => Array.isArray(v) ? v.map(deepShare) : (v && typeof v === 'object') ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deepShare(x)])) : v;
-const HIST_SKIP = new Set(['id', 'mode', 'title', 'created', 'updated', 'meta', 'settings', 'blocks', 'snapshots', 'revisions']);
+const HIST_SKIP = new Set(['id', 'mode', 'title', 'created', 'updated', 'meta', 'settings', 'blocks', 'snapshots', 'revisions', 'writing']);
 const Hist = {
   stack: [], i: -1, active: false, pid: null, t: null, onchange: null,
   /* long strings (images as data URLs) are compared by length and tail, not in full */

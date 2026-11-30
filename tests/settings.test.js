@@ -16,9 +16,19 @@ test('settings: sections per format and the side menu', () => {
   eq(SGM.hubMembers(P, SGM.HUBS.find(h => h.id === 'set'), pf), ['stage', 'live'], 'a section moved into a hub comes first (as before)');
   eq([SGM.foldedInfo(P, 'live', pf).members, SGM.foldedInfo(P, 'script', pf), SGM.foldedInfo(sgProject('stage', { nav: { on: ['live'] } }), 'live', pf)], [['stage', 'live'], null, null], 'a hub with one member is not folded');
   const nav = SGM.buildNav(P, pf);
-  eq(nav.map(g => g.label + ':' + g.items.map(i => i[0]).join(',')), ['Project:overview', 'Write:script,cards', 'Prepare:hub:elements,hub:visual,pitch', 'Produce:hub:set,hub:plan,hub:people,budget,tasks,reports'], 'hubs sit where their first member sits; emptied groups go');
+  eq(nav.map(g => g.label + ':' + g.items.map(i => i[0]).join(',')), ['Project:overview', 'Write:script,story,beats,cards,characters', 'Prepare:hub:elements,hub:visual,pitch', 'Produce:hub:set,hub:plan,hub:people,budget,tasks,reports'], 'hubs sit where their first member sits; emptied groups go');
   eq(SGM.buildNav(P, pf, { flat: true }).find(g => g.label === 'Direct').items.map(i => i[0]), ['stage']);
   eq([SGM.presetForMode('photo'), SGM.presetForMode('av')], ['photo', '']);
+});
+
+test('settings: sections added later appear for named presets, not hand-picked ones', () => {
+  const old = { preset: 'film', on: ['overview', 'script', 'cards'] };
+  eq(['story', 'beats', 'characters'].map(k => SGM.expandOn(old).has(k)), [true, true, true], 'a saved preset gains the new sections');
+  eq(SGM.expandOn({ preset: 'custom', on: ['script'] }).has('story'), false, 'a custom choice is kept');
+  eq(SGM.expandOn({ preset: 'av', on: [] }).has('characters'), false, 'only what the preset includes');
+  const pf = { preset: 'writing', on: ['overview', 'script'] };
+  eq([...SGM.featureSet(sgProject('screenplay'), pf)].includes('beats'), true);
+  eq([...SGM.featureSet(sgProject('photo'), sgPrefs())].some(k => SGM.LATE.includes(k)), false, 'photo shoots leave the writing tools out');
 });
 
 test('settings: the dialog draft and saving it', () => {

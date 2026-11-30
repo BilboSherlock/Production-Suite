@@ -146,6 +146,14 @@ const ICONS = {
   clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z|M12 6v6l4 2',
   flag: 'M4 22V4|M4 4h13l-2 4 2 4H4',
   updown: 'M7 15l5 5 5-5|M7 9l5-5 5 5',
+  book: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20|M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z|M9 7h7|M9 11h5',
+  sticky: 'M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z|M15 3v6h6',
+  network: 'M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z|M5 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z|M19 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z|M10.5 7.5l-4 9|M13.5 7.5l4 9|M8 19h8',
+  target: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z|M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z|M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  timer: 'M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z|M12 10v4l2 2|M9 2h6|M12 2v4',
+  zoomin: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z|M21 21l-4.3-4.3|M11 8v6|M8 11h6',
+  zoomout: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z|M21 21l-4.3-4.3|M8 11h6',
+  rows: 'M3 5h18|M3 12h18|M3 19h18',
   gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z|M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   command: 'M18 3a3 3 0 0 0-3 3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 0 0 0-6z',
   collapse: 'M3 3h18v18H3z|M9 3v18|M16 15l-3-3 3-3',
@@ -378,6 +386,7 @@ function blankProjectRaw(mode, title) {
     stage: { plans: [] }, cues: [],
     casting: { roles: [] }, props: [], wardrobe: [], lookbook: { boards: [] }, takes: [], tasks: [], reports: {}, pitch: { theme: 'ink', slides: [] },
     series: null, lined: [], photo: blankPhoto(), podcast: blankPodcast(), fin: null, shotTags: [], seqs: [],
+    story: null, writing: null, beats: { items: [], links: [] }, characters: { list: [], rels: [] }, storylines: [],
     settings: { sceneNumbers: false, sceneNumLock: false, multicam: false, rev: '', autoContd: true, zoom: 1, aspect: '16:9', currency: '$', contingency: 10 },
   };
 }

@@ -9,7 +9,7 @@
 
 const SearchModel = (() => {
   /** the sections offered as "Go to" */
-  const GO_TO = [['overview', 'Overview', 'layout'], ['script', 'Script', 'pen'], ['cards', 'Corkboard', 'cards'], ['breakdown', 'Breakdown', 'tag'], ['shots', 'Shot list', 'camera'], ['board', 'Storyboard', 'image'], ['lookbook', 'Lookbook', 'palette'], ['props', 'Props & wardrobe', 'shirt'], ['people', 'Cast, crew & casting', 'users'],
+  const GO_TO = [['overview', 'Overview', 'layout'], ['script', 'Script', 'pen'], ['story', 'Story & treatment', 'book'], ['beats', 'Beat board', 'sticky'], ['cards', 'Corkboard', 'cards'], ['characters', 'Characters', 'network'], ['breakdown', 'Breakdown', 'tag'], ['shots', 'Shot list', 'camera'], ['board', 'Storyboard', 'image'], ['lookbook', 'Lookbook', 'palette'], ['props', 'Props & wardrobe', 'shirt'], ['people', 'Cast, crew & casting', 'users'],
     ['schedule', 'Schedule', 'calendar'], ['callsheet', 'Call sheets', 'clipboard'], ['locations', 'Locations', 'pin'], ['budget', 'Budget', 'dollar'], ['tasks', 'Tasks', 'tasks'], ['reports', 'Reports', 'chart'], ['pitch', 'Pitch deck', 'deck'], ['stage', 'Blocking & cues', 'stage'], ['takes', 'Script supervisor', 'list']];
   /** breakdown tags worth finding (the things you have to get) */
   const TAG_CATS = ['props', 'wardrobe', 'makeup', 'vehicles', 'setdress'];

@@ -59,5 +59,38 @@ const CardsModel = (() => {
     return out;
   }
 
-  return { STRUCTURES, COLORS, meta, structure, setStructure, setHeading, setSynopsis, setColor, addScene, removeScene, span, pages, target, beatsIn, track, rows };
+  /* ---------- storylines (plot threads: A story, B story…) ----------
+     P.storylines [{ id, name, color }]; the scenes that carry one list it in P.sceneMeta[id].lines */
+  const LINE_COLORS = ['#0091ff', '#e5484d', '#30a46c', '#f76b15', '#6e56cf', '#d6409f', '#ca8a04', '#12a594'];
+  const lines = P => (P.storylines = Array.isArray(P.storylines) ? P.storylines : []);
+  /** a new storyline, named A story, B story… unless a name is given → it */
+  function addLine(P, name) {
+    const l = lines(P), nm = String(name || '').trim() || `${String.fromCharCode(65 + (l.length % 26))} story`;
+    const x = { id: newId(), name: nm, color: LINE_COLORS[l.length % LINE_COLORS.length] }; l.push(x); return x;
+  }
+  function updateLine(P, id, patch) { const x = lines(P).find(l => l.id === id); if (!x) return false; if ('name' in patch && String(patch.name).trim()) x.name = String(patch.name).trim(); if ('color' in patch && /^#[0-9a-f]{6}$/i.test(patch.color)) x.color = patch.color; return true; }
+  /** remove a storyline (and it from every scene) */
+  function removeLine(P, id) {
+    const n = lines(P).length; P.storylines = lines(P).filter(l => l.id !== id);
+    Object.values(P.sceneMeta || {}).forEach(m => { if (Array.isArray(m.lines)) { m.lines = m.lines.filter(x => x !== id); if (!m.lines.length) delete m.lines; } });
+    return P.storylines.length !== n;
+  }
+  /** the storylines a scene carries, in board order */
+  const linesOf = (P, sceneId) => { const ids = ((P.sceneMeta || {})[sceneId] || {}).lines || []; return lines(P).filter(l => ids.includes(l.id)); };
+  /** a scene carries a storyline, or stops carrying it → whether it now does */
+  function toggleLine(P, sceneId, lineId, on) {
+    if (!lines(P).some(l => l.id === lineId)) return false;
+    const m = meta(P, sceneId), cur = new Set(m.lines || []), want = on == null ? !cur.has(lineId) : !!on;
+    if (want) cur.add(lineId); else cur.delete(lineId);
+    if (cur.size) m.lines = lines(P).map(l => l.id).filter(id => cur.has(id)); else delete m.lines;
+    return want;
+  }
+  /** the scenes that pass the board's filters: colour, storyline, character (names as cued, in capitals) */
+  const filterScenes = (P, scenes, { color = '', line = '', char = '' } = {}) => scenes.filter(s =>
+    (!color || s.color === color) && (!line || (((P.sceneMeta || {})[s.id] || {}).lines || []).includes(line)) && (!char || (s.chars && s.chars.has && s.chars.has(char))));
+  /** the plot grid: a row per storyline, a cell per scene → [{ line, cells: [bool], count }] */
+  const grid = (P, scenes) => lines(P).map(l => { const cells = scenes.map(s => ((((P.sceneMeta || {})[s.id] || {}).lines) || []).includes(l.id)); return { line: l, cells, count: cells.filter(Boolean).length }; });
+
+  return { STRUCTURES, COLORS, LINE_COLORS, meta, structure, setStructure, setHeading, setSynopsis, setColor, addScene, removeScene, span, pages, target, beatsIn, track, rows,
+    lines, addLine, updateLine, removeLine, linesOf, toggleLine, filterScenes, grid };
 })();

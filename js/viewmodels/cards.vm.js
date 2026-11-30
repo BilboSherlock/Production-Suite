@@ -28,16 +28,34 @@ class CardsVM extends ViewModel {
   get scenes() { return this._fx.scenes(this.P); }
   scene(id) { return this.scenes.find(s => s.id === id) || null; }
 
+  /* view: 'cards' | 'outline' | 'grid' (storylines × scenes); filters: storyline and character (UI.cardView / cardLine / cardChar) */
+  get mode() { const v = this._ui.cardView; return ['cards', 'outline', 'grid'].includes(v) ? v : 'cards'; }
+  setMode(v) { this._ui.cardView = v; this.notify(); }
+  get line() { const l = this._ui.cardLine; return CardsModel.lines(this.P).some(x => x.id === l) ? l : ''; }
+  setLineFilter(id) { this._ui.cardLine = id || ''; this.notify(); }
+  get char() { return this._ui.cardChar || ''; }
+  setCharFilter(c) { this._ui.cardChar = c || ''; this.notify(); }
+  get filtered() { return !!(this.color || this.line || this.char); }
+  clearFilters() { this._ui.cardColor = ''; this._ui.cardLine = ''; this._ui.cardChar = ''; this.notify(); }
+  get storylines() { return CardsModel.lines(this.P); }
+  /** every character with a cue, most scenes first */
+  get characters() { const n = new Map(); this.scenes.forEach(s => (s.chars ? [...s.chars.keys()] : []).forEach(c => n.set(c, (n.get(c) || 0) + 1))); return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(x => x[0]); }
+
   /** everything the board shows, worked out once per redraw */
   get board() {
     const P = this.P, scenes = this.scenes, pg = this._fx.paginate(P), total = pg.count, struct = CardsModel.structure(P);
-    const rows = CardsModel.rows(scenes, this.color).map(r => {
+    const shown = CardsModel.filterScenes(P, scenes, { color: this.color, line: this.line, char: this.char });
+    const rows = CardsModel.rows(shown, '').map(r => {
       if (!r.scene) return r;
       const s = r.scene, sp = CardsModel.span(pg.blockPage, s), b = ScriptModel.find(P, s.id);
-      return { scene: s, heading: b ? b.text : '', synopsis: (P.sceneMeta && P.sceneMeta[s.id] || {}).synopsis || '', pages: CardsModel.pages(sp), beats: CardsModel.beatsIn(struct, total, sp), shots: this._fx.shotCount(P, s.id) };
+      return { scene: s, heading: b ? b.text : '', synopsis: (P.sceneMeta && P.sceneMeta[s.id] || {}).synopsis || '', pages: CardsModel.pages(sp), beats: CardsModel.beatsIn(struct, total, sp), shots: this._fx.shotCount(P, s.id), lines: CardsModel.linesOf(P, s.id) };
     });
-    return { total, struct, track: CardsModel.track(struct, total, scenes, pg.blockPage), rows, empty: !scenes.length };
+    return { total, struct, track: CardsModel.track(struct, total, scenes, pg.blockPage), rows, empty: !scenes.length, none: !!scenes.length && !shown.length, grid: CardsModel.grid(P, shown), shown };
   }
+  addLine(name) { return this.commit(P => CardsModel.addLine(P, name)); }
+  updateLine(id, patch) { return this.commit(P => CardsModel.updateLine(P, id, patch)); }
+  removeLine(id) { return this.commit(P => CardsModel.removeLine(P, id)); }
+  toggleLine(sceneId, lineId, on) { return this.commit(P => CardsModel.toggleLine(P, sceneId, lineId, on)); }
 
   /* ---------- commands ---------- */
   setStructure(k) { return this.commit(P => CardsModel.setStructure(P, k)); }

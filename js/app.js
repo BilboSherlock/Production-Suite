@@ -4,7 +4,7 @@
    =================================================================== */
 const NAV = [
   { label: 'Project', items: [['overview', 'Overview', 'layout'], ['bible', 'Series bible', 'layers']] },
-  { label: 'Write', items: [['script', 'Script', 'pen'], ['cards', 'Corkboard', 'cards']] },
+  { label: 'Write', items: [['script', 'Script', 'pen'], ['story', 'Story & treatment', 'book'], ['beats', 'Beat board', 'sticky'], ['cards', 'Corkboard', 'cards'], ['characters', 'Characters', 'network']] },
   { label: 'Prepare', items: [['breakdown', 'Breakdown', 'tag'], ['shots', 'Shot list', 'camera'], ['board', 'Storyboard', 'image'], ['lookbook', 'Lookbook', 'palette'], ['props', 'Props & wardrobe', 'shirt'], ['pitch', 'Pitch deck', 'deck']] },
   { label: 'Produce', items: [['schedule', 'Schedule', 'calendar'], ['callsheet', 'Call sheets', 'clipboard'], ['people', 'Cast, crew & casting', 'users'], ['locations', 'Locations', 'pin'], ['budget', 'Budget', 'dollar'], ['tasks', 'Tasks', 'tasks'], ['reports', 'Reports', 'chart']] },
   { label: 'Direct', items: [['stage', 'Blocking & cues', 'stage'], ['takes', 'Script supervisor', 'list']] },
@@ -142,6 +142,7 @@ addEventListener('hashchange', () => { closeOverlays(); Router.render(); });
 function renderShell(view, arg) {
   const P = Store.P, app = $('#app'); app.innerHTML = ''; app.style.cssText = '';
   Device.awake('view', view === 'live');   // the on-set dashboard keeps the tablet's screen on
+  try { if (P.mode !== 'photo') new StoryVM().markToday(); } catch (e) { console.warn('writing log', e); }   // the day's starting word count, for writing goals
   const histOn = view !== 'script';
   if (histOn && (!Hist.active || Hist.pid !== P.id)) Hist.reset(P);
   Hist.active = histOn; Hist.pid = P.id;

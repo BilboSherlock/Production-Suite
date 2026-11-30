@@ -12,7 +12,8 @@ const SettingsModel = (() => {
   /** [key, label, menu group, icon]. region.js renames a few labels in place to suit the region's terms. */
   const FEATURE_DEFS = [
     ['overview', 'Overview', 'Project', 'layout'], ['brief', 'Shoot brief', 'Project', 'file'], ['bible', 'Series bible', 'Project', 'layers'],
-    ['script', 'Script', 'Write', 'pen'], ['rundown', 'Episode rundown', 'Write', 'cue'], ['setups', 'Setups & looks', 'Write', 'grid'], ['cards', 'Corkboard', 'Write', 'cards'],
+    ['script', 'Script', 'Write', 'pen'], ['rundown', 'Episode rundown', 'Write', 'cue'], ['setups', 'Setups & looks', 'Write', 'grid'],
+    ['story', 'Story & treatment', 'Write', 'book'], ['beats', 'Beat board', 'Write', 'sticky'], ['cards', 'Corkboard', 'Write', 'cards'], ['characters', 'Characters', 'Write', 'network'],
     ['breakdown', 'Breakdown', 'Prepare', 'tag'], ['shots', 'Shot list', 'Prepare', 'camera'], ['photoshots', 'Photo shot list', 'Prepare', 'camera'], ['board', 'Storyboard', 'Prepare', 'image'],
     ['lookbook', 'Lookbook', 'Prepare', 'palette'], ['props', 'Props & wardrobe', 'Prepare', 'shirt'], ['pitch', 'Pitch deck', 'Prepare', 'deck'],
     ['live', 'Live dashboard', 'Produce', 'play'], ['schedule', 'Schedule', 'Produce', 'calendar'], ['runofshow', 'Run of show', 'Produce', 'cue'], ['callsheet', 'Call sheets', 'Produce', 'clipboard'], ['people', 'Cast, crew & casting', 'Produce', 'users'],
@@ -25,22 +26,22 @@ const SettingsModel = (() => {
   const PRESETS = {
     all: { label: 'Everything', desc: 'Every section.', on: FEATURE_KEYS },
     film: { label: 'Film & TV', desc: 'Script, breakdown, shots, schedule, call sheets, script supervisor.',
-      on: ['overview', 'bible', 'script', 'cards', 'breakdown', 'shots', 'board', 'lookbook', 'props', 'pitch', 'live', 'schedule', 'callsheet', 'people', 'locations', 'budget', 'tasks', 'reports', 'stage', 'takes'] },
+      on: ['overview', 'bible', 'script', 'story', 'beats', 'cards', 'characters', 'breakdown', 'shots', 'board', 'lookbook', 'props', 'pitch', 'live', 'schedule', 'callsheet', 'people', 'locations', 'budget', 'tasks', 'reports', 'stage', 'takes'] },
     stage: { label: 'Stage', desc: 'Script, blocking, cues, rehearsals, calling script.',
-      on: ['overview', 'script', 'cards', 'breakdown', 'lookbook', 'props', 'pitch', 'live', 'schedule', 'callsheet', 'people', 'locations', 'budget', 'tasks', 'reports', 'stage'] },
+      on: ['overview', 'script', 'story', 'beats', 'cards', 'characters', 'breakdown', 'lookbook', 'props', 'pitch', 'live', 'schedule', 'callsheet', 'people', 'locations', 'budget', 'tasks', 'reports', 'stage'] },
     av: { label: 'Video / AV', desc: 'Two-column scripts, shots, storyboards, schedule.',
-      on: ['overview', 'script', 'cards', 'breakdown', 'shots', 'board', 'lookbook', 'props', 'live', 'schedule', 'callsheet', 'people', 'locations', 'budget', 'tasks', 'reports'] },
+      on: ['overview', 'script', 'story', 'beats', 'cards', 'breakdown', 'shots', 'board', 'lookbook', 'props', 'live', 'schedule', 'callsheet', 'people', 'locations', 'budget', 'tasks', 'reports'] },
     podcast: { label: 'Podcast & Audio', desc: 'Episode rundown & clock, guest prep, sponsor reads, audio drama scripts, sound design.',
-      on: ['overview', 'rundown', 'script', 'cards', 'bible', 'breakdown', 'props', 'pitch', 'live', 'schedule', 'callsheet', 'people', 'locations', 'gear', 'budget', 'tasks', 'reports'] },
+      on: ['overview', 'rundown', 'script', 'story', 'beats', 'cards', 'characters', 'bible', 'breakdown', 'props', 'pitch', 'live', 'schedule', 'callsheet', 'people', 'locations', 'gear', 'budget', 'tasks', 'reports'] },
     photo: { label: 'Photography', desc: 'Brief, setups, photo shot list, run of show, gear, releases, selects.',
       on: ['overview', 'brief', 'setups', 'breakdown', 'photoshots', 'lookbook', 'props', 'live', 'schedule', 'runofshow', 'callsheet', 'people', 'locations', 'gear', 'compliance', 'selects', 'stage', 'budget', 'tasks', 'reports'] },
-    writing: { label: 'Writing only', desc: 'Just the script, corkboard and cast.', on: ['overview', 'script', 'cards', 'people', 'pitch'] },
+    writing: { label: 'Writing only', desc: 'Script, story & treatment, beat board, corkboard, characters, cast and pitch.', on: ['overview', 'script', 'story', 'beats', 'cards', 'characters', 'bible', 'people', 'pitch'] },
   };
   /** sections that make no sense for a format are left out of its menu */
   const FORMAT_PHOTO = ['brief', 'setups', 'photoshots', 'runofshow', 'selects'];
   const FORMAT_NA = {
     screenplay: [...FORMAT_PHOTO, 'rundown'], av: [...FORMAT_PHOTO, 'takes', 'rundown'], stage: [...FORMAT_PHOTO, 'shots', 'takes', 'bible', 'rundown'],
-    photo: ['script', 'rundown', 'cards', 'shots', 'takes', 'bible'],
+    photo: ['script', 'rundown', 'cards', 'shots', 'takes', 'bible', 'story', 'beats', 'characters'],
     podcast: [...FORMAT_PHOTO, 'shots', 'takes', 'stage', 'board'],
   };
   /** what a section is called in a format (region.js adjusts one of these too) */
@@ -51,7 +52,7 @@ const SettingsModel = (() => {
   /* ---------- tab folding: related sections share one menu entry with sub-tabs ---------- */
   const HUBS = [
     { id: 'project', label: 'Project', icon: 'layout', members: ['overview', 'brief', 'bible', 'pitch'] },
-    { id: 'write', label: 'Write', icon: 'pen', members: ['script', 'rundown', 'setups', 'cards'] },
+    { id: 'write', label: 'Write', icon: 'pen', members: ['script', 'rundown', 'setups', 'story', 'beats', 'cards', 'characters'] },
     { id: 'visual', label: 'Visualize', icon: 'image', members: ['board', 'shots', 'photoshots', 'lookbook', 'stage'] },
     { id: 'elements', label: 'Breakdown', icon: 'tag', members: ['breakdown', 'props', 'locations', 'gear'] },
     { id: 'plan', label: 'Schedule', icon: 'calendar', members: ['schedule', 'callsheet', 'runofshow'] },
@@ -70,9 +71,17 @@ const SettingsModel = (() => {
     podcast: { write: 'Script & rundown', elements: 'Audio assets', plan: 'Recording schedule', people: 'Cast & guests' },
   };
 
+  /** sections added after people had saved their choice: they appear wherever the saved choice is still a named
+      preset that includes them (a hand-picked, 'custom' selection is left exactly as it was) */
+  const LATE = ['story', 'beats', 'characters'];
+  function expandOn(src) {
+    const on = new Set(src && Array.isArray(src.on) ? src.on : []), pr = src && PRESETS[src.preset];
+    if (pr) LATE.forEach(k => { if (pr.on.includes(k)) on.add(k); });
+    return on;
+  }
   /** the enabled sections for a project (its own choice, else the global one), less what its format leaves out */
   function featureSet(P, prefs) {
-    const nav = P && P.settings && P.settings.nav, on = new Set(nav && Array.isArray(nav.on) ? nav.on : prefs.on);
+    const nav = P && P.settings && P.settings.nav, on = expandOn(nav && Array.isArray(nav.on) ? nav : prefs);
     on.add('overview');
     if (P) { (FORMAT_NA[P.mode] || []).forEach(k => on.delete(k)); if (P.mode === 'photo') on.add('setups'); if (P.mode === 'podcast') { on.add('rundown'); on.add('gear'); } }   // required entries
     return on;
@@ -119,7 +128,7 @@ const SettingsModel = (() => {
    * → { scope, on: Set, preset, fold: Set, foldPreset }
    */
   function draft(P, prefs, scope) {
-    const own = scope === 'project' && P && P.settings.nav, on = new Set(own ? P.settings.nav.on : prefs.on), fold = foldedHubs(scope === 'project' ? P : null, prefs);
+    const own = scope === 'project' && P && P.settings.nav, on = expandOn(own ? P.settings.nav : prefs), fold = foldedHubs(scope === 'project' ? P : null, prefs);
     return { scope, on, preset: matchPreset(on), fold, foldPreset: matchFold(fold) };
   }
   /** the fold choices in the dialog → [{ hub, label, members: 'A · B' }] (P: in a project, as its format arranges them) */
@@ -140,6 +149,6 @@ const SettingsModel = (() => {
   function useGlobal(P) { const had = !!(P.settings.nav || P.settings.fold); P.settings.nav = null; P.settings.fold = null; return had; }
 
   return { FEATURE_DEFS, FEATURE_KEYS, NAV_GROUPS, PRESETS, FORMAT_PHOTO, FORMAT_NA, NAV_LABELS, HUBS, FOLD_PRESETS, HUB_MOVE, HUB_LABEL,
-    featureSet, featureLabel, hubOfKey, hubLabel, foldedHubs, hubMembers, foldedInfo, buildNav, presetForMode,
+    LATE, expandOn, featureSet, featureLabel, hubOfKey, hubLabel, foldedHubs, hubMembers, foldedInfo, buildNav, presetForMode,
     matchPreset, matchFold, draft, foldChoices, apply, useGlobal };
 })();
