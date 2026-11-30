@@ -14,15 +14,6 @@ const Contacts = {
   },
   async save() { try { await DB.setMeta('contacts', Contacts.list); } catch (e) { try { localStorage.setItem('sb-contacts', JSON.stringify(Contacts.list)); } catch (x) { toast('Could not save contacts', true); } } },
 };
-/* these names are kept for older callers */
-const contactNormalize = c => ContactsModel.normalize(c);
-const kindsText = c => ContactsModel.kindsText(c);
-const positionFor = (c, kind) => ContactsModel.positionFor(c, kind);
-const LOCAL_FIELDS = ContactsModel.LOCAL_FIELDS;
-const personFromContact = (c, kind, over) => ContactsModel.personFrom(c, kind, over);
-const inProject = (P, c, kind) => ContactsModel.inProject(P, c, kind);
-const contactLine = c => ContactsModel.line(c);
-
 /* add or update contacts from project people; also records this production as a credit */
 async function saveToContacts(people, P = Store.P) {
   const r = ContactsModel.saveFrom(Contacts.list, people, P, new Date().getFullYear());
@@ -106,7 +97,7 @@ function renderContacts() {
       h('button', { class: 'btn', onclick: () => download('studiobindahh-contacts.json', vm.exportJson(), 'application/json') }, icon('download', 15), 'Export'),
       h('button', { class: 'btn', onclick: () => add('cast') }, icon('plus', 15), 'Add cast / talent'), h('button', { class: 'btn primary', onclick: () => add('crew') }, icon('plus', 15), 'Add crew')),
       h('div', { class: 'row', style: { marginBottom: '14px' } }, search, seg, h('span', { class: 'grow' }), count), body,
-      h('datalist', { id: 'dl-dept' }, DEPTS.map(d => h('option', { value: d })))));
+      h('datalist', { id: 'dl-dept' }, PeopleModel.DEPTS.map(d => h('option', { value: d })))));
   /* redrawn in place, cards matched by id, so switching Everyone / Cast / Crew or searching never flashes */
   Router.cleanup = bindView(vm, () => {
     const rows = vm.rows, tab = vm.tab;

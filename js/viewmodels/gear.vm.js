@@ -43,6 +43,9 @@ class GearVM extends ViewModel {
   duplicate(id) { return this.commit(() => GearModel.duplicate(this.H, id)); }
   remove(id) { return this.commit(() => GearModel.remove(this.H, id)); }
   addStarter() { return this.commit(P => GearModel.addKit(this.H, GearModel.starter(P.mode))); }
+  /** a filmed podcast also gets a camera & lighting kit */
+  get hasVideoKit() { return this.P.mode === 'podcast' && this.H.medium === 'video'; }
+  addVideoKit() { return this.commit(P => GearModel.addKit(this.H, GearModel.videoKit(P.mode))); }
   /** budget lines for items with a day rate → how many (0: nothing has a rate) */
   toBudget() { return this.gear.some(g => (+g.rate || 0) > 0) ? this.commit(P => GearModel.syncBudget(P, this.H, this.kind.budget, this.nDays, this.kind.fallback)) : 0; }
 }

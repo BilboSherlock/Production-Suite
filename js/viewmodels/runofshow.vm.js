@@ -17,8 +17,8 @@ class RunOfShowVM extends ViewModel {
     this._fx = Object.assign({
       holder: P => (P.photo = P.photo || blankPhoto()),
       scenes: P => getScenes(P),
-      setupName: (P, s) => setupParts(P.blocks[s.idx] || {}).name || s.label,
-      locOf: (P, s) => locName(P, s),
+      setupName: (P, s) => SetupsModel.parts(P.blocks[s.idx] || {}).name || s.label,
+      locOf: (P, s) => LocationsModel.placeOf(P, s),
       castOf: (P, s) => [...sceneCast(P, s)].join(', '),
       time: t => fmtTime(t),
       dayLabel: (d, i) => `Day ${i + 1}${d.date ? ' · ' + fmtDateShort(d.date) : ''}`,

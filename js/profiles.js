@@ -6,17 +6,11 @@
    global Contacts page (opts.contact).
    =================================================================== */
 /* older global names, used by contacts, region, overview, series and the photo suite */
-const UNIONS = PeopleModel.UNIONS;
-const DOC_LIST = PeopleModel.DOC_LIST;
-const newPerson = type => PeopleModel.newPerson(type);
-const initialsOf = n => PeopleModel.initials(n);
-const docsDone = p => PeopleModel.docsDone(p);
-const profileSections = (p, contact) => PeopleModel.sections(p, contact);
 function avatar(p, size = 40) {
-  return h('div', { class: 'avatar', style: Object.assign({ width: size + 'px', height: size + 'px', fontSize: Math.round(size * .38) + 'px' }, p.photo ? { backgroundImage: `url(${p.photo})` } : {}) }, p.photo ? '' : initialsOf(p.name || p.character));
+  return h('div', { class: 'avatar', style: Object.assign({ width: size + 'px', height: size + 'px', fontSize: Math.round(size * .38) + 'px' }, p.photo ? { backgroundImage: `url(${p.photo})` } : {}) }, p.photo ? '' : PeopleModel.initials(p.name || p.character));
 }
 const docsBar = (p, minWidth) => h('div', { class: 'row', style: { gap: '6px', ...(minWidth ? { padding: '8px 4px' } : { marginTop: '6px' }) } },
-  h('div', { class: 'progress', title: 'Paperwork complete', style: minWidth ? { minWidth } : {} }, h('i', { style: { width: docsDone(p) / DOC_LIST.length * 100 + '%' } })), h('span', { class: 'small muted' }, `${docsDone(p)}/${DOC_LIST.length}`));
+  h('div', { class: 'progress', title: 'Paperwork complete', style: minWidth ? { minWidth } : {} }, h('i', { style: { width: PeopleModel.docsDone(p) / PeopleModel.DOC_LIST.length * 100 + '%' } })), h('span', { class: 'small muted' }, `${PeopleModel.docsDone(p)}/${PeopleModel.DOC_LIST.length}`));
 
 /**
  * The person profile dialog.
@@ -61,11 +55,11 @@ function openProfile(p, onClose, opts = {}) {
           x.photo ? h('button', { class: 'btn sm', style: { marginTop: '6px', width: '100%' }, onclick: () => ed.photo('') }, 'Remove photo') : null),
         h('div', { style: { marginTop: '12px', textAlign: 'center' } }, h('div', { class: 'pf-name', style: { fontFamily: 'var(--head)', fontWeight: 800, fontSize: '17px' } }, x.name || 'Unnamed'), h('div', { class: 'small muted' }, PeopleModel.subtitle(x))),
         h('div', { style: { marginTop: '14px' } }, inProduction(x)),
-        opts.contact ? null : h('div', { class: 'pf-sec' }, h('h4', {}, 'Paperwork'), h('div', { class: 'docs' }, DOC_LIST.map(([k, l]) => h('label', { class: 'row small' }, h('input', { type: 'checkbox', checked: !!x.docs[k], onchange: e => ed.doc(k, e.target.checked) }), l))))),
+        opts.contact ? null : h('div', { class: 'pf-sec' }, h('h4', {}, 'Paperwork'), h('div', { class: 'docs' }, PeopleModel.DOC_LIST.map(([k, l]) => h('label', { class: 'row small' }, h('input', { type: 'checkbox', checked: !!x.docs[k], onchange: e => ed.doc(k, e.target.checked) }), l))))),
       h('div', { class: 'pf-main', 'data-key': 'main' }, roles,
         PeopleModel.sections(x, opts.contact).map(([title, fields]) => h('div', { class: 'pf-sec', 'data-key': 'sec:' + title }, h('h4', {}, title), h('div', { class: 'pf-grid' }, fields.map(([k, l, o]) => field(x, k, l, o))))),
         h('div', { class: 'pf-sec', 'data-key': 'notes' }, h('h4', {}, 'Notes'), h('textarea', { class: 'inp', rows: 4, value: x.notes || '', placeholder: 'Anything else the production should know…', oninput: e => ed.set('notes', e.target.value) })),
-        h('datalist', { id: 'dl-union', 'data-key': 'dl' }, UNIONS.filter(Boolean).map(u => h('option', { value: u }))))]);
+        h('datalist', { id: 'dl-union', 'data-key': 'dl' }, PeopleModel.UNIONS.filter(Boolean).map(u => h('option', { value: u }))))]);
   }
   draw();
   const off = vm ? vm.subscribe(draw) : null;
@@ -95,7 +89,7 @@ Views.people = function (root) {
     return mountCasting(box);
   }
   const page = h('div', { class: 'page' });
-  root.append(page, h('datalist', { id: 'dl-dept' }, DEPTS.map(d => h('option', { value: d }))));
+  root.append(page, h('datalist', { id: 'dl-dept' }, PeopleModel.DEPTS.map(d => h('option', { value: d }))));
   const open = p => openProfile(p, () => vm.refresh(), { vm });
 
   async function remove(p) { if (!vm.needsConfirm(p) || await confirmBox(`Remove ${p.name || p.character}?`, 'Remove')) vm.remove(p.id); }
@@ -122,7 +116,7 @@ Views.people = function (root) {
     const rows = vm.rows;
     if (!rows.length) return h('div', { class: 'empty', 'data-key': 'empty' }, h('p', {}, vm.q && vm.all.length ? 'Nobody matches your search.' : vm.emptyText));
     if (vm.mode === 'cards') return h('div', { class: 'people-grid', 'data-key': 'cards' }, rows.map(p => h('div', { class: 'pcardp', 'data-key': p.id, tabindex: 0, onclick: () => open(p), onkeydown: e => { if (e.key === 'Enter') open(p); } },
-      h('div', { class: 'pic', style: p.photo ? { backgroundImage: `url(${p.photo})` } : {} }, p.photo ? '' : initialsOf(p.name || p.character)),
+      h('div', { class: 'pic', style: p.photo ? { backgroundImage: `url(${p.photo})` } : {} }, p.photo ? '' : PeopleModel.initials(p.name || p.character)),
       h('div', { class: 'pbody' }, h('b', {}, p.name || h('i', { class: 'muted' }, 'Unnamed')), h('div', { class: 'small muted' }, vm.subtitle(p)),
         p.email ? h('div', { class: 'small', style: { overflow: 'hidden', textOverflow: 'ellipsis' } }, p.email) : null, p.phone ? h('div', { class: 'small' }, p.phone) : null, docsBar(p)))));
     return h('table', { class: 'tbl', 'data-key': 'table' }, h('thead', {}, h('tr', {}, h('th', {}, ''), vm.cols.map(c => h('th', {}, c[1])), h('th', {}, 'Paperwork'), h('th', {}, ''))),

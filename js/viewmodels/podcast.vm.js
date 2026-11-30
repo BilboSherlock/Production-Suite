@@ -2,7 +2,7 @@
 /* ===================================================================
    Podcast planner — VIEW MODEL
    The episode planner's tabs: rundown (or freeflow topics), cameras &
-   set for a filmed show, guest prep, sponsor reads, studio gear, and
+   set for a filmed show, guest prep, sponsor reads, and
    show notes & chapters. What each tab shows, and every change the
    producer can make. No DOM.
    =================================================================== */
@@ -10,22 +10,18 @@
 class PodcastVM extends ViewModel {
   /**
    * @param {object} [opts] see ViewModel; plus
-   *   fx   app helpers, replaceable in tests: nDays(P), audioKit() (starter gear items), gearCats(), gearStatuses(),
-   *        budgetCats() ({ gear category: budget category }), series(P) ("Show · S1E4" or ''), markers(P) (the saved recording's markers)
+   *   fx   app helpers, replaceable in tests: series(P) (the show and open episode, "Show · S01E04", or ''), markers(P) (the saved recording's markers),
+   *        episode(P) / hosts(P) (the open show episode and its hosts), now()
    */
   constructor(opts = {}) {
     super(opts);
     this._fx = Object.assign({
-      nDays: P => (P.days || []).length,
-      audioKit: () => starterPodcastGear(),
-      gearCats: () => PODCAST_GEAR_CATS, gearStatuses: () => PODCAST_GEAR_STATUS, budgetCats: () => PODCAST_GEAR_BUDGET,
-      series: P => P.series ? `${P.series.name} · ${epCode(P.series)}` : '',
+      series: P => { const e = P.show && ShowModel.cur(P); return e ? `${P.title} · ${ShowModel.code(P.show, e)}` : ''; },
       markers: P => PodLiveModel.read(P).markers,
       episode: P => P.show ? ShowModel.cur(P) : null,
       hosts: P => P.show ? ShowModel.hostsOf(P.show, ShowModel.cur(P)) : [],
       now: () => Date.now(),
     }, opts.fx || {});
-    this.gearUi = this.uiState('podGear', { q: '', status: '' });
   }
   /** the plan, read only */
   get pd() { return PodcastModel.read(this.P); }
@@ -51,7 +47,7 @@ class PodcastVM extends ViewModel {
   get tabs() {
     const pd = this.pd;
     return [['rundown', this.isFree ? `Topics & clock (${PodcastModel.active(pd).length})` : 'Rundown & clock'], ...(this.isVideo ? [['video', `Cameras & set (${pd.video.cameras.length})`]] : []),
-      ['guests', `Guest prep (${pd.guests.length})`], ['sponsors', `Sponsor reads (${pd.sponsors.length})`], ['gear', `Gear & ${this.isVideo ? 'cameras' : 'mics'} (${pd.gear.length})`], ['notes', 'Show notes & chapters'],
+      ['guests', `Guest prep (${pd.guests.length})`], ['sponsors', `Sponsor reads (${pd.sponsors.length})`], ['notes', 'Show notes & chapters'],
       ['post', 'Post-production'], ['publish', `Publish ${this.publishProgress.done}/${this.publishProgress.total}`]];
   }
   get tab() { const t = this._ui.podTab || 'rundown'; return this.tabs.some(([k]) => k === t) ? t : 'rundown'; }
@@ -99,32 +95,6 @@ class PodcastVM extends ViewModel {
   get cameraText() { return PodcastModel.cameraText(this.P, this.pd); }
   /** segments with on-screen graphics (for the graphics list) */
   get graphics() { return this.rundown.filter(s => s.status !== 'Cut' && s.gfx).map(s => ({ seg: s, items: s.gfx.split('\n').filter(Boolean) })); }
-
-  /* ---------- gear ---------- */
-  get nDays() { return this._fx.nDays(this.P); }
-  get gearCats() { return this._fx.gearCats(); }
-  get gearStatuses() { return this._fx.gearStatuses(); }
-  get gear() { return this.pd.gear; }
-  get gearFilter() { return this.gearUi; }
-  setGearFilter(patch) { this.setUi('podGear', patch); }
-  /** the filtered gear, by category: [{ cat, items }] */
-  get gearGroups() { const rows = PodcastModel.filterGear(this.gear, this.gearUi.q, this.gearUi.status); return this.gearCats.map(cat => ({ cat, items: rows.filter(g => g.cat === cat) })).filter(g => g.items.length); }
-  get gearStats() { return PodcastModel.gearStats(this.pd, this.nDays); }
-  gearCost(g) { return PodcastModel.gearCost(g, this.nDays); }
-  gearDays(g) { return PodcastModel.gearDays(g, this.nDays); }
-  get gearSources() { return ['Owned', ...new Set(this.gear.map(g => g.source).filter(x => x && x !== 'Owned'))]; }
-  addGear(cat) { return this._do(pd => PodcastModel.addGear(pd, cat)); }
-  /** typing in the gear table: saved quietly; the status redraws */
-  setGear(id, k, v) { return this._do(pd => { const g = pd.gear.find(x => x.id === id); return !!g && PodcastModel.updateGear(g, k, v); }, k !== 'status'); }
-  duplicateGear(id) { this._do(pd => PodcastModel.duplicateGear(pd, id)); }
-  removeGear(id) { this._do(pd => PodcastModel.removeGear(pd, id)); }
-  /** add the audio or the video starter kit; returns how many items */
-  addKit(kind) { return this._do(pd => PodcastModel.addKit(pd, kind === 'video' ? PodcastModel.videoKit() : this._fx.audioKit())); }
-  /** budget lines for rented gear; returns how many (0 = nothing with a day rate) */
-  toBudget() { return this.gear.some(g => (+g.rate || 0) > 0) ? this._do((pd, P) => PodcastModel.syncBudget(P, pd, this._fx.budgetCats(), this.nDays)) : 0; }
-  get packRows() { return PodcastModel.packRows(this.pd, this.gearCats); }
-  get rentals() { return PodcastModel.rentals(this.pd, this.nDays); }
-  get gearCsv() { return PodcastModel.gearCsv(this.pd, this.nDays); }
 
   /* ---------- show notes ---------- */
   get notes() { return this.pd.notes; }

@@ -2,25 +2,12 @@
 /* ===================================================================
    Podcast Suite — episode planner (structured, freeflow or scripted shows;
    audio-only or filmed), live clock, guest interview prep, sponsor reads,
-   cameras & set, gear and show notes; and the live recording desk.
+   cameras & set and show notes; and the live recording desk. Gear is in
+   the Gear section (js/gear.js).
    Works alongside the script editor for hybrid & audio drama shows.
    =================================================================== */
 
-/* The plan's data and rules live in PodcastModel (js/models/podcast.model.js); these names are kept
-   for the sample project and older code. */
-const POD = P => PodcastModel.ensure(P);
-const RUNDOWN_STATUS = PodcastModel.STATUS;
-const RUNDOWN_TONE = PodcastModel.TONE;
-const SPONSOR_SLOTS = PodcastModel.SLOTS;
-const POD_TEMPLATES = PodcastModel.TEMPLATES;
-const newSegment = (o = {}) => PodcastModel.segment(o);
-const newGuest = (o = {}) => PodcastModel.guest(o);
-const newSponsor = (o = {}) => PodcastModel.sponsor(o);
-const applyTemplate = (key, P, pd) => PodcastModel.applyTemplate(pd || POD(P), key);
-
-/* mm:ss and minutes from "5" / "4:30" — see PodLiveModel (js/models/podlive.model.js) */
-const fmtTimeSec = s => PodLiveModel.fmtSec(s);
-const parseDurMin = v => PodLiveModel.parseDur(v);
+/* The plan's data and rules: PodcastModel (js/models/podcast.model.js); post-production: PodPost (js/models/podpost.model.js) */
 
 /* ---------------------------------------------------------------
    Studio Web Audio Synthesizer (Zero-dependency soundboard)
@@ -242,7 +229,7 @@ const PodTimer = {
 
 /* ===============================================================
    Episode planner — VIEW. Rundown (or freeflow topics), cameras & set
-   for a filmed show, guest prep, sponsor reads, gear, show notes.
+   for a filmed show, guest prep, sponsor reads, show notes.
    Rules: PodcastModel; screen state and actions: PodcastVM
    (js/models/podcast.model.js, js/viewmodels/podcast.vm.js). The clock
    strip drives the same recording session as the live desk (PodLiveVM).
@@ -266,7 +253,7 @@ Views.rundown = function (root) {
       h('a', { class: 'btn', href: `#/p/${P.id}/script` }, icon('pen', 15), vm.isVideo ? 'Open script' : 'Open audio script'));
     const tabs = h('div', { class: 'tabs rep-tabs', style: { marginBottom: '16px' } },
       vm.tabs.map(([k, l]) => h('button', { class: k === tab ? 'on' : '', onclick: () => vm.setTab(k) }, l)));
-    const body = { rundown: rundownTab, video: videoTab, guests: guestsTab, sponsors: sponsorsTab, gear: gearTab, notes: notesTab, post: postTab, publish: publishTab }[tab]();
+    const body = { rundown: rundownTab, video: videoTab, guests: guestsTab, sponsors: sponsorsTab, notes: notesTab, post: postTab, publish: publishTab }[tab]();
     morph(wrap, [head, showBar(), tabs, h('div', { class: 'pod-content', 'data-key': 'tab-' + tab }, body)]);
   }
 
@@ -664,55 +651,6 @@ Views.rundown = function (root) {
     }))];
   }
 
-  /* ---------- gear ---------- */
-  let gearTimer = null;
-  function gearTab() {
-    const st = vm.gearStats, gf = vm.gearFilter, cats = vm.gearCats, statuses = vm.gearStatuses, groups = vm.gearGroups, nd = vm.nDays, L = new GearLinkVM();
-    const kit = kind => { const n = vm.addKit(kind); toast(`Added ${n} item${n === 1 ? '' : 's'} — the ${kind === 'video' ? 'camera & lighting' : 'studio audio'} starter kit`); };
-    const body = groups.map(g => h('div', { 'data-key': 'cat-' + g.cat },
-      h('h3', { style: { fontSize: '14px', margin: '18px 0 6px', textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--muted)' } }, `${g.cat} · ${g.items.length}`),
-      h('div', { class: 'rep-wrap' }, h('table', { class: 'tbl wide gear-t' },
-        h('thead', {}, h('tr', {}, ['Item', 'Qty', 'Source', 'Rate / day', 'Days', 'Total', 'Pick-up', 'Return', 'Status', ''].map(x => h('th', {}, x)))),
-        h('tbody', {}, g.items.map(it => {
-          const tot = h('td', { class: 'gear-tot', style: { whiteSpace: 'nowrap', fontWeight: 600 } }, money(vm.gearCost(it)));
-          const c = (k, o = {}) => h('input', { class: 'cell', type: o.type, list: o.list, min: o.type === 'number' ? 0 : undefined, value: it[k] || '', placeholder: o.ph || '', style: o.w ? { width: o.w } : {},
-            oninput: e => { vm.setGear(it.id, k, e.target.value); const t = e.target.closest('tr').querySelector('.gear-tot'); if (t) t.textContent = money(vm.gearCost(it)); if (k === 'qty' && it.inv) L.qtyChanged(it); }, onchange: k === 'qty' && it.inv ? () => vm.refresh() : undefined });
-          return h('tr', { 'data-key': it.id },
-            h('td', {}, c('name', { ph: 'Item name / model' }), invRowNote(L, it, () => vm.refresh())), h('td', {}, c('qty', { type: 'number', w: '58px' })),
-            h('td', {}, c('source', { list: 'dl-podgearsrc', ph: 'Owned / rental house' })), h('td', {}, c('rate', { type: 'number', w: '84px' })),
-            h('td', {}, c('days', { type: 'number', w: '58px', ph: String(nd || 1) })), tot,
-            h('td', {}, c('pickup', { type: 'date' })), h('td', {}, c('ret', { type: 'date' })),
-            h('td', {}, h('select', { class: 'cell', onchange: e => vm.setGear(it.id, 'status', e.target.value) }, opts(statuses.includes(it.status) ? statuses : [it.status, ...statuses], it.status))),
-            h('td', { style: { width: '70px' } }, ibtn('copy', 'Duplicate', () => vm.duplicateGear(it.id)), ibtn('trash', 'Delete', () => { L.removing(it); vm.removeGear(it.id); }, 'danger')));
-        }))))));
-    return [h('datalist', { id: 'dl-podgearsrc' }, vm.gearSources.map(x => h('option', { value: x }))),
-      h('div', { class: 'sum', style: { marginBottom: '14px' } },
-        h('div', {}, h('span', {}, vm.isVideo ? 'Audio & video items' : 'Audio items'), h('b', {}, String(st.count))),
-        h('div', {}, h('span', {}, 'Studio ready'), h('b', {}, `${st.ready}/${st.count}`)),
-        h('div', {}, h('span', {}, 'Gear & rental cost'), h('b', { style: { color: 'var(--accent)' } }, money(st.total)))),
-      h('div', { class: 'toolbar', style: { marginBottom: '12px', flexWrap: 'wrap', gap: '8px' } },
-        h('button', { class: 'btn primary', onclick: e => menu(e.currentTarget, cats.map(c => ({ label: c, onClick: () => vm.addGear(c) }))) }, icon('plus', 15), 'Add gear item'),
-        h('button', { class: 'btn', title: 'Load a standard studio broadcast kit', onclick: () => kit('audio') }, icon('wand', 15), 'Add audio starter kit'),
-        vm.isVideo ? h('button', { class: 'btn', title: 'Cameras, lenses, lights, switcher, cards and a slate', onclick: () => kit('video') }, icon('camera', 15), 'Add camera & lighting kit') : null,
-        h('button', { class: 'btn', title: 'Create budget lines from items with a day rate', onclick: () => { const n = vm.toBudget(); toast(n ? `Budget updated with ${n} gear line${n > 1 ? 's' : ''}` : 'Add a day rate to gear items first.', !n); } }, icon('dollar', 15), 'Send to budget'),
-        h('button', { class: 'btn', title: 'Add gear you own from the Inventory and book it for this show', onclick: () => invPickDialog(L, () => vm.refresh()) }, icon('box', 15), 'From inventory'),
-        h('button', { class: 'btn', onclick: e => menu(e.currentTarget, [
-          { label: 'Pack list (print)', icon: 'print', onClick: () => printTable('Podcast Gear Pack List', ['☐', 'Category', 'Item', 'Qty', 'Source', 'Status'], vm.packRows, { landscape: false }) },
-          { label: 'Rental orders (print)', icon: 'print', onClick: () => { const r = vm.rentals; if (!r.length) return toast('No rental items — set Source to the rental house name.', true);
-            printTable('Podcast Rental Orders', ['Item', 'Qty', 'Days', 'Pick-up', 'Return', 'Total'], r.flatMap(x => [{ grp: `${x.source} — ${money(x.total)}` }, ...x.items.map(g => [g.name, g.qty, vm.gearDays(g), g.pickup, g.ret, money(vm.gearCost(g))])]), { landscape: false }); } },
-          { label: 'Export CSV', icon: 'download', onClick: () => download(slugOf(vm.P.title) + '-gear.csv', toCSV(vm.gearCsv), 'text/csv') }]) }, icon('print', 15), 'Reports'),
-        h('span', { class: 'grow' }),
-        h('input', { class: 'inp', 'data-k': 'podgsearch', value: gf.q, placeholder: vm.isVideo ? 'Search gear & cameras…' : 'Search mics & gear…', style: { width: '200px' },
-          oninput: e => { const v = e.target.value; clearTimeout(gearTimer); gearTimer = setTimeout(() => vm.setGearFilter({ q: v }), 250); } }),
-        h('select', { class: 'inp', style: { width: 'auto' }, onchange: e => vm.setGearFilter({ status: e.target.value }) }, h('option', { value: '' }, 'Any status'), opts(statuses, gf.status))),
-      groups.length ? h('div', { 'data-key': 'gear-body' }, body) : h('div', { class: 'empty', 'data-key': 'gear-empty' },
-        h('h3', {}, vm.gear.length ? 'No items match your filter' : 'No studio gear listed yet'),
-        h('p', {}, vm.isVideo ? 'Track cameras, lenses, lights, microphones and recorders — with rental costs and printable pack lists.' : 'Track microphones, audio interfaces, boom arms, headphones, and field recorders — with rental costs and printable pack lists.'),
-        vm.gear.length ? null : h('div', { class: 'row', style: { gap: '8px', justifyContent: 'center' } },
-          h('button', { class: 'btn primary', onclick: () => kit('audio') }, 'Load standard podcast studio kit'),
-          vm.isVideo ? h('button', { class: 'btn', onclick: () => kit('video') }, 'Load camera & lighting kit') : null))];
-  }
-
   /* ---------- show notes & chapters ---------- */
   function notesTab() {
     const ch = vm.chapters, n = vm.notes, vid = vm.isVideo, clips = vm.clips;
@@ -782,7 +720,7 @@ Views.rundown = function (root) {
   });
   const offRec = rec.subscribe(draw);
   const unbind = bindView(vm, draw);
-  return () => { unsub(); offRec(); rec.dispose(); clearTimeout(gearTimer); unbind(); };
+  return () => { unsub(); offRec(); rec.dispose(); unbind(); };
 };
 
 /* ===============================================================
@@ -799,53 +737,53 @@ async function createPodcastSample() {
   const res = parseFountain(SAMPLE_PODCAST, 'podcast');
   p.blocks = res.blocks;
 
-  const pd = POD(p);
+  const pd = PodcastModel.ensure(p);
 
   // Unscripted Rundown
   pd.rundown = [
-    newSegment({
+    PodcastModel.segment({
       title: 'Cold Open: The 3:17 AM Anomaly',
       dur: 2.5,
       bullets: 'Tease the haunting audio spike from Svalbard Station 4.\nBrief Elena hook on mic.',
       cues: 'SFX: Radio static + Arctic wind bed',
       status: 'Covered'
     }),
-    newSegment({
+    PodcastModel.segment({
       title: 'Episode Intro & Series Hook',
       dur: 4,
       bullets: 'Welcome back listeners.\nRecap Episode 103 (The Drift Line).\nFrame the stakes: Why sub-surface signals shouldn’t exist.',
       cues: 'Theme music full, then duck under',
       status: 'Covered'
     }),
-    newSegment({
+    PodcastModel.segment({
       title: 'Sponsor Read: GroundWire Audio (Mid-roll 1)',
       dur: 1.5,
       bullets: 'Deliver 60s host read.\nMention code FREQUENCY for 20% off field mics.',
       cues: 'Ad transition chime',
       status: 'Planned'
     }),
-    newSegment({
+    PodcastModel.segment({
       title: 'Dr. Kai Vance Interview: The 1998 Sub Incident',
       dur: 22,
       bullets: 'Connect via remote line to Tromsø.\nAsk about original acoustic logs from submarine trench.\nPress on the redacted frequencies.\nWhy did Vance leave acoustic science?',
       cues: 'Phone connect tone; distant room tone filter',
       status: 'Planned'
     }),
-    newSegment({
+    PodcastModel.segment({
       title: 'Audio Forensics Breakdown',
       dur: 8,
       bullets: 'Solo Elena commentary.\nSpectral analysis of the five repeating tones.\nComparison with geological versus artificial acoustic signatures.',
       cues: 'Spectral chime audio clip playout',
       status: 'Planned'
     }),
-    newSegment({
+    PodcastModel.segment({
       title: 'Listener Tips & Voicemails',
       dur: 5,
       bullets: 'Play voicemail from naval radar technician in Kirkenes.\nReview incoming coordinates.',
       cues: 'Voicemail beep and telephone filter',
       status: 'Planned'
     }),
-    newSegment({
+    PodcastModel.segment({
       title: 'Outro, Teaser & Patreon Shoutouts',
       dur: 3,
       bullets: 'Next week: What lies beneath the pack ice.\nShow notes reminder.\nPatreon producer thank-yous.',
@@ -856,7 +794,7 @@ async function createPodcastSample() {
 
   // Guest Prep
   pd.guests = [
-    newGuest({
+    PodcastModel.guest({
       name: 'Dr. Kai Vance',
       pronouns: 'he/him',
       title: 'Former Chief Acoustic Analyst, Svalbard Trench Project',
@@ -872,7 +810,7 @@ async function createPodcastSample() {
 
   // Sponsor Reads
   pd.sponsors = [
-    newSponsor({
+    PodcastModel.sponsor({
       name: 'GroundWire Audio',
       slot: 'Mid-roll 1',
       duration: '60s',
@@ -922,23 +860,15 @@ async function createPodcastSample() {
     ['Post-Production & Editing', 'Dialogue editing & mastering to -16 LUFS', 1, 'Episode', 400]
   ].forEach(([cat, desc, qty, unit, rate]) => p.budget.push({ id: uid(), cat, desc, qty, unit, rate }));
 
-  // Series integration
-  p.series = {
-    id: uid(),
-    name: 'The Midnight Frequency',
-    season: 1,
-    ep: 4,
-    bible: {
-      premise: 'An investigative reporter unravels decades of suppressed acoustic anomalies recorded across cold war listening posts.',
-      tone: 'Atmospheric, grounded, eerie, journalistic akin to Serial meets The Black Tapes.',
-      rules: 'All audio evidence presented must feel technically plausible. Grounded in real physics and oceanography.',
-      world: 'Modern day podcast investigation intertwining with late 20th-century maritime cold war surveillance history.',
-      notes: 'Season 1 leads towards the deep sub-surface trench coordinates discovered in episode 8.',
-      arcs: {},
-      characters: [],
-      v: Date.now()
-    }
-  };
+  // The show bible (js/series.js): one for the whole show
+  SeriesModel.start(p, 'The Midnight Frequency', 1, 1);
+  Object.assign(p.series.bible, {
+    premise: 'An investigative reporter unravels decades of suppressed acoustic anomalies recorded across cold war listening posts.',
+    tone: 'Atmospheric, grounded, eerie, journalistic akin to Serial meets The Black Tapes.',
+    rules: 'All audio evidence presented must feel technically plausible. Grounded in real physics and oceanography.',
+    world: 'Modern day podcast investigation intertwining with late 20th-century maritime cold war surveillance history.',
+    notes: 'Season 1 leads towards the deep sub-surface trench coordinates discovered in episode 8.',
+  });
 
   await Store.add(p);
   location.hash = `#/p/${p.id}/rundown`;
@@ -993,7 +923,7 @@ function renderPodcastLive(root, P0) {
       video ? ldTile('On camera', vm.curCam ? vm.curCam.split(' · ')[0] : '—', vm.curCam ? vm.curCam.split(' · ').slice(1).join(' · ') || 'live' : `${vm.cameras.length} camera${vm.cameras.length === 1 ? '' : 's'}`) : null,
       ldTile('Markers', String(vm.markers.length), 'for the editor'),
       ObsDesk.tile(),
-      ldTile('Problems', String(openIss.length), openIss.length ? 'open' : 'all clear', openIss.some(i => sevRank(i.sev) >= 2) ? 'bad' : openIss.length ? 'warn' : ''),
+      ldTile('Problems', String(openIss.length), openIss.length ? 'open' : 'all clear', openIss.some(i => LiveModel.sevRank(i.sev) >= 2) ? 'bad' : openIss.length ? 'warn' : ''),
       h('div', { class: 'ld-actions' },
         h('button', { class: 'btn big ' + (live ? '' : 'primary rec-btn'), onclick: () => vm.record(), title: 'Record / pause (Space)' }, icon(live ? 'pause' : 'play', 16), live ? 'Pause' : begun ? 'Resume' : 'Record'),
         h('button', { class: 'btn', onclick: nextSeg, title: `Finish this ${W.toLowerCase()} and start the next (N)` }, icon('right', 15), 'Next'),
@@ -1035,7 +965,7 @@ function renderPodcastLive(root, P0) {
         : h('span', { class: 'ld-time mono' }, `+${Math.floor(tm[i].start)}′`),
       h('button', { class: 'ld-ro-t', onclick: () => vm.goTo(i), title: free ? 'Talk about this now' : 'Go to this segment' }, free ? null : h('b', {}, `${i + 1}. `), s.title, s.parked ? ' ↪' : ''),
       h('span', { class: 'ld-meta' }, `${free ? '~' : ''}${dmin(s.dur)}m`),
-      h('button', { class: 'pill st', style: { background: RUNDOWN_TONE[s.status] || '#888' }, title: 'Tap to change: planned → recording → covered → cut', onclick: () => vm.cycleStatus(s.id) }, s.status),
+      h('button', { class: 'pill st', style: { background: PodcastModel.TONE[s.status] || '#888' }, title: 'Tap to change: planned → recording → covered → cut', onclick: () => vm.cycleStatus(s.id) }, s.status),
       free ? null : ibtn('up', 'Earlier', () => vm.move(i, -1)), free ? null : ibtn('down', 'Later', () => vm.move(i, 1)));
     /* freeflow: topics still to talk about first (must-covers on top), then the ones done */
     const rank = s => (s.status === 'Recording' ? 0 : s.status === 'Planned' ? 1 : s.status === 'Covered' ? 2 : 3) * 10 + PodcastModel.PRIORITY.indexOf(s.priority || 'Nice');

@@ -7,31 +7,31 @@
    Rules: js/models/region.model.js; the dialog's draft and commands:
    js/viewmodels/region.vm.js.
    =================================================================== */
-/* these names are kept for older callers (the fallback region is the global choice, Prefs.region) */
-const REGIONS = RegionModel.REGIONS;
-const TERM = Object.assign({}, REGIONS.US.terms);
+/* TERM: the current wording (US or UK), renamed in place by applyTerms. A project without its own region uses the global choice, Prefs.region */
+const TERM = Object.assign({}, RegionModel.REGIONS.US.terms);
 const fallbackRegion = () => (typeof Prefs !== 'undefined' ? Prefs.region : 'US');
 const regionOf = P => RegionModel.regionOf(P === undefined ? Store.P : P, fallbackRegion());
-const regionDef = P => REGIONS[regionOf(P)];
+const regionDef = P => RegionModel.REGIONS[regionOf(P)];
 /* effective options: the project's own value, else the region default */
 const optOf = (P, k) => RegionModel.optOf(P, k, fallbackRegion());
 const clock24 = () => optOf(Store.P, 'clock') === '24';
-const useMetric = P => optOf(P === undefined ? Store.P : P, 'units') === 'metric';
 const paperOf = P => optOf(P === undefined ? Store.P : P, 'paper');
 const lppOf = p => (LPP[p.mode] || 54) + (paperOf(p) === 'a4' ? 4 : 0);   // A4 is 0.69in taller than Letter ≈ 4 more lines
 const syncStageUnits = P => RegionModel.syncStageUnits(P, fallbackRegion());
 const turnaroundWarn = (P, n) => RegionModel.turnaroundWarn(P, n, fallbackRegion());
+/** the region's word for fringes (a budget's first addition) */
+const fringeName = P => regionDef(P).terms.fringes || 'Fringes & payroll';
 
 /* push the project's regional vocabulary into the shared labels the UI reads */
 function applyTerms(P) {
-  const r = regionDef(P); Object.assign(TERM, REGIONS.US.terms, r.terms);
+  const r = regionDef(P); Object.assign(TERM, RegionModel.REGIONS.US.terms, r.terms);
   if (typeof CATS !== 'undefined') { const w = CATS.find(c => c.k === 'wardrobe'), m = CATS.find(c => c.k === 'makeup'); if (w) w.label = TERM.wardrobe; if (m) m.label = TERM.makeup; }
   if (typeof CATMAP !== 'undefined') { if (CATMAP.wardrobe) CATMAP.wardrobe.label = TERM.wardrobe; if (CATMAP.makeup) CATMAP.makeup.label = TERM.makeup; }
-  if (typeof ITEM_KINDS !== 'undefined' && ITEM_KINDS.wardrobe) { ITEM_KINDS.wardrobe.label = TERM.wardrobe; ITEM_KINDS.wardrobe.one = TERM.wardrobeOne; }
-  if (typeof UNIONS !== 'undefined') UNIONS.splice(0, UNIONS.length, ...r.unions);
-  if (typeof DEPTS !== 'undefined') DEPTS.splice(0, DEPTS.length, ...r.depts);
-  if (typeof FEATURE_DEFS !== 'undefined') FEATURE_DEFS.forEach(f => { if (f[0] === 'takes') f[1] = TERM.supervisor; if (f[0] === 'props') f[1] = `Props & ${TERM.wardrobe.toLowerCase()}`; });
-  if (typeof NAV_LABELS !== 'undefined') NAV_LABELS.photo.props = `Props & ${TERM.wardrobe.toLowerCase()}`;
+  if (ItemsModel.KINDS.wardrobe) { ItemsModel.KINDS.wardrobe.label = TERM.wardrobe; ItemsModel.KINDS.wardrobe.one = TERM.wardrobeOne; }
+  PeopleModel.UNIONS.splice(0, PeopleModel.UNIONS.length, ...r.unions);
+  PeopleModel.DEPTS.splice(0, PeopleModel.DEPTS.length, ...r.depts);
+  SettingsModel.FEATURE_DEFS.forEach(f => { if (f[0] === 'takes') f[1] = TERM.supervisor; if (f[0] === 'props') f[1] = `Props & ${TERM.wardrobe.toLowerCase()}`; });
+  SettingsModel.NAV_LABELS.photo.props = `Props & ${TERM.wardrobe.toLowerCase()}`;
   applyPaperCss(P);
 }
 /* printed page size (the browser reads @page at print time) and the on-screen sheet */
@@ -54,7 +54,7 @@ function openProjectOptions(P) {
   const num = (k, label) => h('label', { class: 'row small' }, label, h('input', { class: 'inp', type: 'number', min: 0, step: 0.5, value: vm.D[k] === '' ? '' : vm.D[k], placeholder: String(vm.def[k]), style: { width: '84px' }, oninput: e => vm.set(k, e.target.value) }));
   const sel = (k, label, opts) => h('label', { class: 'row small' }, label, h('select', { class: 'inp', style: { width: 'auto' }, onchange: e => vm.set(k, e.target.value) }, [['', `Region default`], ...opts].map(([v, l]) => h('option', { value: v, selected: v === vm.D[k] }, l))));
   const unbind = bindView(vm, () => morph(box, [
-    h('div', { class: 'preset-grid', style: { gridTemplateColumns: '1fr 1fr' } }, Object.entries(REGIONS).map(([k, r]) => h('button', { class: 'preset' + (vm.region === k ? ' on' : ''), onclick: () => vm.setRegion(k) }, h('b', {}, `${r.short} · ${r.label}`), h('span', { class: 'small muted' }, r.blurb)))),
+    h('div', { class: 'preset-grid', style: { gridTemplateColumns: '1fr 1fr' } }, Object.entries(RegionModel.REGIONS).map(([k, r]) => h('button', { class: 'preset' + (vm.region === k ? ' on' : ''), onclick: () => vm.setRegion(k) }, h('b', {}, `${r.short} · ${r.label}`), h('span', { class: 'small muted' }, r.blurb)))),
     head(`${vm.def.short} standards apply to`, '4px'), h('table', { class: 'tbl rep' }, h('tbody', {}, vm.summary.map(([k, v]) => h('tr', {}, h('td', { class: 'first' }, k), h('td', {}, v))))),
     head('Fine-tune', '18px'),
     h('div', { class: 'row wrap', style: { gap: '16px' } }, sel('clock', 'Clock', [['12', '12-hour'], ['24', '24-hour']]), sel('paper', 'Paper', [['letter', 'US Letter'], ['a4', 'A4']]), sel('units', 'Units', [['imperial', 'Feet & inches'], ['metric', 'Metric']]),

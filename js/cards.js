@@ -7,7 +7,6 @@
    Rules: js/models/cards.model.js; screen state and commands:
    js/viewmodels/cards.vm.js.
    =================================================================== */
-const STRUCTURES = CardsModel.STRUCTURES, CARD_COLORS = CardsModel.COLORS;
 
 Views.cards = function (root) {
   const vm = new CardsVM(), P = () => vm.P;

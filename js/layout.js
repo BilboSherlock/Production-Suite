@@ -30,8 +30,7 @@ const LAYOUT = {
 const AV_L = new Set(['video', 'super']), AV_R = new Set(['audio', 'sfx']);
 const sceneLetter = k => { let s = ''; while (k > 0) { s = String.fromCharCode(65 + ((k - 1) % 26)) + s; k = Math.floor((k - 1) / 26); } return s; };
 const LPP = { screenplay: 54, stage: 54, av: 54, photo: 54, podcast: 54 };
-const layoutOf = (mode, type) => { const m = LAYOUT[mode] || LAYOUT.screenplay; return m[type] || m[DEFAULT_TYPE[mode] || 'action']; };
-const isDual = b => ScriptModel.isDual(b);
+const layoutOf = (mode, type) => { const m = LAYOUT[mode] || LAYOUT.screenplay; return m[type] || m[ScriptModel.DEFAULT_TYPE[mode] || 'action']; };
 const cueText = b => b.text.replace(/\s*\^\s*$/, '');
 
 /* ---------- rich text: **bold**  *italic*  _underline_  ---------- */
@@ -215,9 +214,9 @@ function paginate(p) {
       if (AV_L.has(bl[i].type)) { li = i; if (bl[i + 1] && AV_R.has(bl[i + 1].type) && !skip.has(i + 1)) { ri = i + 1; i++; } } else ri = i;
       placeAV(li, ri); continue;
     }
-    if (bl[i].type === 'character' && !isDual(bl[i])) {
+    if (bl[i].type === 'character' && !ScriptModel.isDual(bl[i])) {
       let j = i + 1; while (j < bl.length && (bl[j].type === 'paren' || bl[j].type === 'dialogue')) j++;
-      if (j < bl.length && isDual(bl[j])) {
+      if (j < bl.length && ScriptModel.isDual(bl[j])) {
         let k = j + 1; while (k < bl.length && (bl[k].type === 'paren' || bl[k].type === 'dialogue')) k++;
         placeDual(range(i, j), range(j, k)); i = k - 1; continue;
       }

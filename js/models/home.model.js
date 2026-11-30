@@ -20,7 +20,7 @@ const HomeModel = (() => {
    */
   function card(p, stats, epCode, date) {
     return { id: p.id, title: p.title || 'Untitled', mode: p.mode, modeLabel: modeLabel(p.mode),
-      series: p.series ? `${p.series.name} · ${epCode(p.series)}` : null,
+      series: p.series && !p.show ? `${p.series.name} · ${epCode(p.series)}` : null,   // a show's episodes are inside it, not a series of projects
       stats: `${stats.scenes} ${UNIT[p.mode] || 'scenes'} · ~${stats.pages} pp`,
       edited: 'Edited ' + date(p.updated) + (p.meta && p.meta.author ? ' · ' + p.meta.author : '') };
   }

@@ -10,7 +10,7 @@
      format: 'structured' | 'freeflow' | 'scripted',
      medium: 'audio' | 'video',          video = a filmed show (video + audio)
      target: minutes                     the episode length a freeflow show aims for (0 = sum of topics)
-     rundown: [segment], guests: [guest], sponsors: [sponsor], gear: [item],
+     rundown: [segment], guests: [guest], sponsors: [sponsor], gear: [item] (js/models/gear.model.js),
      video: { cameras:[camera], aspect, res, iso, clips, set, lighting, wardrobe, thumbnail },
      notes: { titleOptions, summary, links, audioCues, watch, tags }
    }
@@ -35,13 +35,10 @@ const PodcastModel = {
   /* filmed shows */
   SHOTS: ['Wide / master', 'Host single', 'Guest single', 'Two-shot', 'Over-the-shoulder', 'Close-up / detail', 'Overhead / product', 'Roaming / handheld', 'Screen capture'],
   ASPECTS: ['16:9', '9:16', '1:1', '4:5'],
-  /* gear rules are shared with photo shoots: js/models/gear.model.js (loaded first) */
-  GEAR_READY: GearModel.READY,
 
   SEG_FIELDS: ['title', 'dur', 'bullets', 'cues', 'guestId', 'sponsorId', 'status', 'notes', 'priority', 'gfx', 'cam'],
   GUEST_FIELDS: ['name', 'pronouns', 'title', 'bio', 'questions', 'nogo', 'link', 'timeZone', 'plugs', 'release', 'onCamera'],
   SPONSOR_FIELDS: ['name', 'slot', 'duration', 'code', 'url', 'points', 'copy', 'recorded', 'onScreen'],
-  GEAR_FIELDS: GearModel.FIELDS,
   CAMERA_FIELDS: ['name', 'shot', 'who', 'lens', 'cardMins', 'notes'],
   VIDEO_FIELDS: ['aspect', 'res', 'iso', 'clips', 'set', 'lighting', 'wardrobe', 'thumbnail'],
   NOTE_FIELDS: ['titleOptions', 'summary', 'links', 'watch', 'tags'],
@@ -84,7 +81,6 @@ const PodcastModel = {
   sponsor: (o = {}) => Object.assign({ id: newId(), name: 'Sponsor Name', slot: 'Mid-roll 1', duration: '60s', code: '', url: '',
     points: '• Mention 30-day money-back guarantee\n• Emphasize ease of setup\n• Must state vanity URL clearly twice',
     copy: 'This episode is brought to you by… Visit [URL] and use promo code [CODE] for 20% off.', recorded: false, onScreen: '' }, o),
-  gearItem: (cat, o) => GearModel.item(cat, o),
   camera: (o = {}) => Object.assign({ id: newId(), name: 'Cam A', shot: 'Wide / master', who: '', lens: '', cardMins: '', notes: '' }, o),
 
   /* ---------- templates ---------- */
@@ -210,30 +206,6 @@ const PodcastModel = {
     if (gfx.length) { lines.push('', 'ON-SCREEN GRAPHICS'); gfx.forEach(s => s.gfx.split('\n').filter(Boolean).forEach(g => lines.push(`• [${s.title}] ${g}`))); }
     return lines.join('\n');
   },
-
-  /* ---------- gear (the shared rules in js/models/gear.model.js; pd is the holder of pd.gear) ---------- */
-  gearDays: (g, nDays) => GearModel.days(g, nDays),
-  gearCost: (g, nDays) => GearModel.cost(g, nDays),
-  gearStats: (pd, nDays) => GearModel.stats(pd, nDays),
-  filterGear: (gear, q, status) => GearModel.filter(gear, q, status),
-  addGear: (pd, cat) => GearModel.add(pd, cat),
-  updateGear: (g, k, v) => GearModel.update(g, k, v),
-  duplicateGear: (pd, id) => GearModel.duplicate(pd, id),
-  removeGear: (pd, id) => { GearModel.remove(pd, id); },
-  /** add a starter kit (a list of items) */
-  addKit: (pd, items) => GearModel.addKit(pd, items),
-  VIDEO_KIT: [['Cameras & Video (Vodcast)', 'Camera body — Cam A wide (e.g. mirrorless with clean HDMI)', 1], ['Cameras & Video (Vodcast)', 'Camera body — Cam B / C singles', 2],
-    ['Cameras & Video (Vodcast)', 'Standard zoom lens (24-70mm f/2.8 or similar)', 3], ['Cameras & Video (Vodcast)', 'Tripods with fluid heads', 3],
-    ['Cameras & Video (Vodcast)', 'Key + fill LED panels with softboxes', 2], ['Cameras & Video (Vodcast)', 'Back / hair light', 1],
-    ['Cameras & Video (Vodcast)', 'Multi-camera switcher / ISO recorder', 1], ['Cameras & Video (Vodcast)', 'Field monitor', 1],
-    ['Cables, Adapters & Power', 'HDMI / SDI cables (long runs)', 4], ['Cables, Adapters & Power', 'Dummy batteries / mains power for cameras', 3],
-    ['Storage & Media', 'Fast camera cards (V90 SD / CFexpress, 256GB)', 4], ['Other / Field Kit', 'Clapper slate for sync', 1]],
-  videoKit() { return PodcastModel.VIDEO_KIT.map(([cat, name, qty]) => PodcastModel.gearItem(cat, { name, qty })); },
-  /** budget lines for gear with a day rate (kept in step by `auto`); returns how many */
-  syncBudget: (P, pd, catMap, nDays) => GearModel.syncBudget(P, pd, catMap, nDays, 'Audio Engineering'),
-  packRows: (pd, cats) => GearModel.packRows(pd, cats),
-  rentals: (pd, nDays) => GearModel.rentals(pd, nDays),
-  gearCsv: (pd, nDays) => GearModel.csv(pd, nDays),
 
   /* ---------- chapters, clips & text ---------- */
   /** "m:ss" or "h:mm:ss" (what YouTube and podcast apps read) */

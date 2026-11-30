@@ -1,0 +1,12 @@
+{
+  "name": "studiobindahh",
+  "private": true,
+  "description": "StudioBindahh — a creative production suite (web app). No build step: the browser loads js/ directly. The desktop and mobile builds are in native/.",
+  "scripts": {
+    "test": "node tests/run.js",
+    "start": "python serve.py"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

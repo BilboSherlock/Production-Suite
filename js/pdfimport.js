@@ -118,7 +118,6 @@ function parsePdfRows(srcPages, opts = {}) {
   if (headXs.length) x0 = median(headXs.filter(x => Math.abs(x - median(headXs)) < 40 * scale));
   else { const hist = new Map(); pages.forEach(pg => pg.rows.forEach(r => { if (r.segs.length === 1 && /[a-z]/.test(r.segs[0].t)) { const k = Math.round(r.segs[0].x0 / 4) * 4; hist.set(k, (hist.get(k) || 0) + 1); } })); x0 = [...hist.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 108 * scale; }
   if (o.mode === 'screenplay' && !headXs.length) report.warnings.push('No scene headings (INT./EXT.) were found. If this is a stage play, switch the format to Stage play.');
-  const midX = x0 + 216 * scale;
 
   /* margin scene numbers and revision asterisks */
   const sceneNums = new Map();
@@ -172,7 +171,6 @@ function parsePdfRows(srcPages, opts = {}) {
 
   /* classify */
   const out = []; let prevType = '', lastCharIdx = -1;
-  const sceneAtMargin = [];
   for (let i = 0; i < toks.length; i++) {
     const t = toks[i];
     if (t.dual) { out.push(t); prevType = 'dual'; continue; }
@@ -285,7 +283,7 @@ async function pdfImportFlow(file, { mode = 'screenplay', apply, lockMode = fals
       h('p', { class: 'small muted', style: { margin: '0 0 8px' } }, 'Check the preview. Use the menu on any line to fix its type, or the ✕ to drop it.'));
     const types = TYPES[state.mode], list = h('div', { class: 'imp-list' });
     result.blocks.slice(0, state.shown).forEach((b, i) => {
-      const sel = h('select', { class: 'imp-type', onchange: e => { b.type = e.target.value; if (CAPS.has(b.type)) b.text = b.text.toUpperCase(); row.className = 'imp-row'; txt.className = 'rb t-' + b.type; txt.textContent = b.text; } }, types.map(t => h('option', { value: t.k, selected: t.k === b.type }, t.label)));
+      const sel = h('select', { class: 'imp-type', onchange: e => { b.type = e.target.value; if (ScriptModel.CAPS.has(b.type)) b.text = b.text.toUpperCase(); row.className = 'imp-row'; txt.className = 'rb t-' + b.type; txt.textContent = b.text; } }, types.map(t => h('option', { value: t.k, selected: t.k === b.type }, t.label)));
       const txt = h('div', { class: 'rb t-' + b.type }, b.text);
       const row = h('div', { class: 'imp-row' }, sel, h('div', { class: 'mini ' + state.mode, style: { flex: 1, padding: '6px 12px', boxShadow: 'none', background: 'transparent' } }, txt), h('button', { class: 'icon-btn', title: 'Drop this line', onclick: () => { const k = result.blocks.indexOf(b); if (k >= 0) result.blocks.splice(k, 1); row.remove(); } }, icon('x', 14)));
       list.append(row);

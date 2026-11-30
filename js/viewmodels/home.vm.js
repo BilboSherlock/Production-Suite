@@ -22,11 +22,11 @@ class HomeVM extends ViewModel {
       projects: () => Store.projects, add: p => Store.add(p), remove: id => Store.remove(id),
       contacts: () => Contacts.list, saveContacts: () => Contacts.save(), prefs: () => Prefs,
       inventory: () => typeof Inventory === 'object' ? Inventory.data : null, saveInventory: () => Inventory.save(),
-      stats: p => scriptStats(p), epCode: s => epCode(s), now: () => Date.now(),
+      stats: p => scriptStats(p), epCode: s => SeriesModel.epCode(s), now: () => Date.now(),
       date: ms => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
       blankProject: (m, t) => blankProject(m, t), applyRegion: (p, r) => applyRegion(p, r), region: () => (Prefs && Prefs.region) || 'US',
-      defType: m => ScriptModel.defType(m), presets: typeof PRESETS === 'object' ? PRESETS : {},
-      episodes: sid => episodesOf(sid), migrate: j => migrate(j),
+      defType: m => ScriptModel.defType(m), presets: SettingsModel.PRESETS,
+      episodes: sid => SeriesModel.episodes(Object.values(Store.projects), sid), migrate: j => migrate(j),
       parseScript: (txt, name, mode) => /\.fdx$/i.test(name) ? parseFDX(txt) : parseFountain(txt, mode),
     }, opts.fx || {});
   }

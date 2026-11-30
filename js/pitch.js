@@ -4,8 +4,6 @@
    screen or printed to PDF. Rules: js/models/pitch.model.js; screen
    state and commands: js/viewmodels/pitch.vm.js.
    =================================================================== */
-const SLIDE_TYPES = PitchModel.TYPES, DECK_THEMES = PitchModel.THEMES;
-const newSlide = (type, o) => PitchModel.newSlide(type, o);
 
 function slideEl(P, s, theme, idx) {
   const el = h('div', { class: `slide th-${theme} t-${s.type}` });
@@ -27,9 +25,6 @@ function slideEl(P, s, theme, idx) {
   if (s.type !== 'cover') el.append(h('div', { class: 'sc-ft' }, h('span', {}, P.title), h('span', {}, String(idx + 1).padStart(2, '0'))));
   return el;
 }
-
-/** the one-click deck for a project (kept for older callers) */
-function buildDeck(P) { return PitchModel.build(PitchVM.facts(P)); }
 
 Views.pitch = function (root) {
   const vm = new PitchVM(), P = Store.P;
@@ -74,7 +69,6 @@ Views.pitch = function (root) {
     });
     document.addEventListener('keydown', key); window.addEventListener('resize', show); document.body.append(ov); show(); ov.focus();
   }
-
 
   const thumb = (s, i, theme) => { const t = slideEl(P, s, theme, i); t.style.zoom = 0.153; t.style.pointerEvents = 'none'; return t; };
   function drawList() {

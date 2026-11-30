@@ -13,7 +13,7 @@ class PodLiveVM extends ViewModel {
    *   clock      the recording clock (default: PodTimer)
    *   fx         app helpers, replaceable in tests: pd(P) (the podcast plan, filled in for changes), read(P) (the plan for
    *              display, unchanged), now() (ms), today(), clockTxt(min),
-   *              newSegment(o), template(key, P, pd), ping(), chime();
+   *              PodcastModel.segment(o), template(key, P, pd), ping(), chime();
    *              OBS (js/obs.js): onRecord('recording' | 'paused'), onWrap(), onMarkers(new markers), onCam(camera)
    */
   constructor(opts = {}) {

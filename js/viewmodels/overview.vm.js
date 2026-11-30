@@ -15,20 +15,20 @@ class OverviewVM extends ViewModel {
     super(opts);
     this._fx = Object.assign({
       facts: P => {
-        const scenes = getScenes(P), st = scriptStats(P), fc = finCalc(P);
+        const scenes = getScenes(P), st = scriptStats(P), fc = BudgetModel.calc(P);
         return {
           scenes, pages: st.pages, words: st.words, today: localISODate(),
           conflicts: sum(P.days, d => dayConflicts(P, d, scenes).length),
           untagged: untrackedItems(P, 'props').filter(u => needsLink(u, 'props')).length + untrackedItems(P, 'wardrobe').filter(u => needsLink(u, 'wardrobe')).length,
           orphans: orphanReport(P).total,
           fin: { total: fc.total, act: fc.act, status: fc.status, variance: fc.variance, spentPct: fc.spentPct, unassigned: fc.un.n },
-          money: n => finMoney(P, n, false),
+          money: n => BudgetModel.money(P, n, false),
         };
       },
       sections: P => buildNav(P, { flat: true }).flatMap(g => g.items).filter(x => x[0] !== 'overview'),
       live: P => featureOn(P, 'live') && P.days.length > 0,
-      modeLabel: m => MODE_LABEL[m] || 'Screenplay',
-      series: P => P.series ? `${P.series.name} ${epCode(P.series)}` : '',
+      modeLabel: m => HomeModel.modeLabel(m),
+      series: P => P.series && !P.show ? `${P.series.name} ${SeriesModel.epCode(P.series)}` : '',
     }, opts.fx || {});
   }
 

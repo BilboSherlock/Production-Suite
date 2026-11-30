@@ -22,13 +22,13 @@ Views.breakdown = function (root) {
   /* tag, and tell the user when something got linked or merged automatically */
   function tagged(r, text) {
     if (!r) return;
-    if (r.item && !r.created && singularKey(r.item.name) !== singularKey(text)) toast(`“${text}” is the same as your existing “${r.item.name}” — linked`);
+    if (r.item && !r.created && BreakdownModel.key(r.item.name) !== BreakdownModel.key(text)) toast(`“${text}” is the same as your existing “${r.item.name}” — linked`);
     else if (r.created && r.candidates) toast(`Created “${text}”. Several similar elements exist — use ⋮ → Merge if they are the same.`);
   }
   /* script text with tagged mentions marked */
   const marked = text => vm.highlight(text).map(r => {
     if (!r.tag) return esc(r.text);
-    const c = CATMAP[r.tag.cat], x = r.tag.itemId && itemById(P, r.tag.itemId);
+    const c = CATMAP[r.tag.cat], x = r.tag.itemId && BreakdownModel.byId(P, r.tag.itemId);
     return `<mark class="tag" style="--c:${c.color}" title="${esc(c.label + (x ? ' · ' + x.name : ''))}">${esc(r.text)}</mark>`;
   }).join('');
 

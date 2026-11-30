@@ -17,13 +17,13 @@ class LiveVM extends ViewModel {
   constructor(opts = {}) {
     super(opts);
     this._fx = Object.assign({
-      scenes: P => getScenes(P), locOf: (P, s) => locName(P, s), castOf: (P, s) => sceneCast(P, s), norm: n => normChar(n),
+      scenes: P => getScenes(P), locOf: (P, s) => LocationsModel.placeOf(P, s), castOf: (P, s) => sceneCast(P, s), norm: n => normChar(n),
       clock: () => Date.now(), today: () => localISODate(), fmtDateShort: d => fmtDateShort(d), clockTxt: m => fmtTime(LiveModel.fromMin(m)),
       moveWord: () => TERM.moveWord, mealHours: P => +optOf(P, 'mealHours') || 6, turnaround: P => +optOf(P, 'turnaround') || 10,
       has: (P, v) => typeof Views[v] === 'function' && featureOn(P, v),
       catOrder: c => CATS.findIndex(x => x.k === c), catInfo: c => CATMAP[c] || {},
       shotLabel: (P, x) => shotLabel(P, x), photoShotLabel: (P, x, sc) => photoShotLabel(P, x, sc),
-      shotStatuses: () => SHOT_STATUS, isOverdue: t => TaskModel.isOverdue(t),
+      shotStatuses: () => PhotoShotsModel.STATUS, isOverdue: t => TaskModel.isOverdue(t),
     }, opts.fx || {});
     this._c = null;
   }

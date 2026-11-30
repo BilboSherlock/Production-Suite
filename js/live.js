@@ -75,7 +75,7 @@ Views.live = function (root) {
   function contextOf(s, full) {
     const P = vm.P, c = vm.context(s), blocks = [];
     if (c.shots.length) blocks.push(['Shots', `${c.shotsDone}/${c.shots.length}`, P.mode === 'photo'
-      ? c.shots.map(x => h('button', { class: 'chip shot' + (x.on ? ' on' : ''), style: { '--c': SHOT_TONE[x.status] || '' }, title: `${x.title} — ${x.status}. Tap: mark shot / back to planned`, onclick: () => vm.toggleShot(x.id) }, x.hero ? '★ ' : '', x.label, x.title ? ' · ' + x.title.slice(0, 18) : ''))
+      ? c.shots.map(x => h('button', { class: 'chip shot' + (x.on ? ' on' : ''), style: { '--c': PhotoShotsModel.TONE[x.status] || '' }, title: `${x.title} — ${x.status}. Tap: mark shot / back to planned`, onclick: () => vm.toggleShot(x.id) }, x.hero ? '★ ' : '', x.label, x.title ? ' · ' + x.title.slice(0, 18) : ''))
       : c.shots.map(x => h('button', { class: 'chip shot' + (x.on ? ' on' : ''), title: `${x.desc}${x.takes ? ` — ${x.takes} takes, ${x.circled} circled` : ''}. Tap to tick off`, onclick: () => vm.toggleShot(x.id) }, x.on ? '✓ ' : '', x.label, x.size ? ' ' + x.size : '', x.takes ? h('span', { class: 'chip-n' }, x.circled ? `${x.circled}◉` : x.takes) : null))]);
     if (c.cast.length) blocks.push([vm.W.cast, `${c.cast.filter(x => x.here).length}/${c.cast.length} here`, c.cast.map(({ ch, p, status }) => h('button', { class: 'chip who st-' + status.replace(/\s/g, ''), title: p ? `${p.name} as ${ch} — ${status}. Tap to update` : `${ch} — nobody cast yet`,
       onclick: e => p && menu(e.currentTarget, LiveModel.CHECK_STAGES.map(x => ({ label: x, icon: x === status ? 'check' : null, onClick: () => vm.checkIn(p.id, x) }))) }, h('i', { class: 'dot' }), p && p.name ? p.name.split(' ')[0] : ch, p && p.name && P.mode !== 'photo' ? h('span', { class: 'chip-sub' }, ch) : null))]);
@@ -113,7 +113,7 @@ Views.live = function (root) {
       return h('div', { class: 'ld-card s-' + r.state + (r.over ? ' over' : ''), 'data-key': 'now-' + r.id },
         h('div', { class: 'ld-card-h' }, h('span', { class: 'ld-l' }, title), h('span', { class: 'grow' }), h('button', { class: 'icon-btn', title: 'More actions', 'aria-label': 'More actions', onclick: e => sceneMenu(e, r) }, icon('more', 16))),
         h('div', { class: 'ld-title' }, h('b', {}, itemTag(s)), ' ', s.label),
-        h('div', { class: 'ld-meta' }, [locName(P, s), !photo && s.eighths ? `${fmtEighths(sh.eighths)} pp${sh.label ? ' · ' + sh.label : ''}` : '', s.tod].filter(Boolean).join(' · ')),
+        h('div', { class: 'ld-meta' }, [LocationsModel.placeOf(P, s), !photo && s.eighths ? `${fmtEighths(sh.eighths)} pp${sh.label ? ' · ' + sh.label : ''}` : '', s.tod].filter(Boolean).join(' · ')),
         s.synopsis ? h('div', { class: 'ld-syn clip2' }, s.synopsis) : null,
         h('div', { class: 'ld-times' }, h('span', {}, `Started ${ck(r.fs)}`), h('b', { class: r.over ? 'neg' : '' }, `${dur(el)} of ${dur(est)}`), h('span', {}, r.over ? `${dur(el - est)} over` : `ends ~${ck(r.fe)}`)),
         ldProgress(el / est * 100, r.over ? 'bad' : 'info'),
@@ -126,7 +126,7 @@ Views.live = function (root) {
       return h('div', { class: 'ld-card s-next' + (r.late ? ' late' : ''), 'data-key': 'next-' + r.id },
         h('div', { class: 'ld-card-h' }, h('span', { class: 'ld-l' }, 'Up next'), h('span', { class: 'grow' }), h('button', { class: 'icon-btn', title: 'More actions', 'aria-label': 'More actions', onclick: e => sceneMenu(e, r) }, icon('more', 16))),
         h('div', { class: 'ld-title' }, h('b', {}, itemTag(s)), ' ', s.label),
-        h('div', { class: 'ld-meta' }, [locName(P, s), `forecast ${ck(r.fs)}${r.late ? ` (planned ${ck(r.start)})` : ''}`, dur(r.dur + r.extra)].filter(Boolean).join(' · ')),
+        h('div', { class: 'ld-meta' }, [LocationsModel.placeOf(P, s), `forecast ${ck(r.fs)}${r.late ? ` (planned ${ck(r.start)})` : ''}`, dur(r.dur + r.extra)].filter(Boolean).join(' · ')),
         h('div', { class: 'ld-btns' }, h('button', { class: 'btn primary big', onclick: () => vm.startScene(r.id) }, icon('play', 15), active.length ? 'Start (2nd unit)' : 'Start'), h('button', { class: 'btn', onclick: () => deferScene(r.id) }, 'Another day')),
         contextOf(s, !active.length),
         later.length ? h('div', { class: 'ld-later' }, h('span', { class: 'ld-ctx-l' }, 'Then'), later.slice(0, 6).map(x => h('button', { class: 'chip', title: `${x.scene.label} · forecast ${ck(x.fs)}`, onclick: e => sceneMenu(e, x) }, h('b', {}, x.scene.num), ' ', ck(x.fs))), later.length > 6 ? h('span', { class: 'chip' }, `+${later.length - 6}`) : null) : null);

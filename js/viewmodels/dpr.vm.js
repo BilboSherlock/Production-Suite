@@ -15,7 +15,7 @@ class DprVM extends ViewModel {
     super(opts);
     this._fx = {
       scenes: opts.scenes || (P => getScenes(P)),
-      locOf: opts.locOf || ((P, s) => locName(P, s)),
+      locOf: opts.locOf || ((P, s) => LocationsModel.placeOf(P, s)),
       fmtEighths: opts.fmtEighths || (n => fmtEighths(n)),
       fmtDateShort: opts.fmtDateShort || (d => fmtDateShort(d)),
     };

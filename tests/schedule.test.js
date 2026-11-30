@@ -44,7 +44,7 @@ test('schedule: moveScene positions among live scenes and keeps deleted-scene li
   ScheduleModel.moveScene(P, 's9', d.id, 1, new Set(['s1', 's2', 's9']));   // visible: s1, s2 → before s2
   eq(d.sceneIds, ['s1', 'gone', 's9', 's2']);
 });
-test('schedule: dayScenes, unscheduled and stats ignore deleted scenes without removing them', () => {
+test('schedule: ScheduleModel.dayScenes, unscheduled and stats ignore deleted scenes without removing them', () => {
   const P = schedProject(), d = ScheduleModel.addDay(P), scenes = [sc('s1', 8), sc('s2', 4), sc('s3', 12)];
   d.sceneIds = ['s2', 'gone'];
   eq(ScheduleModel.dayScenes(P, d, scenes).map(s => s.id), ['s2']);

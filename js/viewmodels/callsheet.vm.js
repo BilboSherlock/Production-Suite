@@ -18,7 +18,7 @@ class CallSheetVM extends ViewModel {
       scenes: opts.scenes || (P => getScenes(P)),
       castOf: opts.castOf || ((P, s) => sceneCast(P, s)),
       conflicts: opts.conflicts || ((P, d, sc) => dayConflicts(P, d, sc)),
-      charsIn: opts.charsIn || ((x, sid) => itemCharsIn(x, sid)),
+      charsIn: opts.charsIn || ((x, sid) => ItemsModel.charsIn(x, sid)),
       fmtTime: opts.fmtTime || (t => fmtTime(t)),
       fmtDate: opts.fmtDate || (d => fmtDate(d)),
       fmtDateShort: opts.fmtDateShort || (d => fmtDateShort(d)),

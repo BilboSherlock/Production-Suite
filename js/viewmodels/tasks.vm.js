@@ -8,12 +8,12 @@
 class TasksVM extends ViewModel {
   /**
    * @param {object} [opts]  see ViewModel; plus
-   * @param {string[]} [opts.departments] standard department names (default: DEPTS)
+   * @param {string[]} [opts.departments] standard department names (default: PeopleModel.DEPTS)
    * @param {(P:object) => {id:string,num:string,label:string}[]} [opts.scenes] (default: getScenes)
    */
   constructor(opts = {}) {
     super(opts);
-    this._depts = opts.departments || (typeof DEPTS !== 'undefined' ? DEPTS : []);
+    this._depts = opts.departments || PeopleModel.DEPTS;
     this._scenes = opts.scenes || (P => getScenes(P));
     this.view = this.uiState('tasks', { mode: 'board', dept: '', who: '', q: '' });
   }

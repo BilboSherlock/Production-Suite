@@ -14,7 +14,7 @@ const contactsStore = () => ({ touch() { Contacts.save(); } });
 class ContactsVM extends ViewModel {
   /**
    * @param {object} [opts]  see ViewModel (store defaults to saving the contacts); plus opts.fx:
-   *   list() → the contacts;  newPerson(kind) → a blank person;  parseCSV(text) → rows
+   *   list() → the contacts;  PeopleModel.newPerson(kind) → a blank person;  parseCSV(text) → rows
    */
   constructor(opts = {}) {
     super(Object.assign({ project: () => null, store: contactsStore() }, opts));

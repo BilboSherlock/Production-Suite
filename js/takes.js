@@ -4,12 +4,6 @@
    VIEW. Rules: js/models/takes.model.js; screen state and commands:
    js/viewmodels/takes.vm.js. The lined script tab is js/lined.js.
    =================================================================== */
-/* these names are kept for older callers */
-const TAKE_STATUS = TakesModel.STATUS;
-const takeStatusLabel = k => TakesModel.statusLabel(k);
-const newTake = (shotId, n, o) => TakesModel.newTake(shotId, n, o);
-const takesOfShot = (P, id) => TakesModel.ofShot(P, id);
-
 Views.takes = function (root) {
   const vm = new TakesVM(), P = vm.P;
   if (!vm.scenes.length) { root.append(h('div', { class: 'page' }, h('div', { class: 'empty' }, h('h3', {}, 'No scenes yet'), h('p', {}, 'Write scenes and plan shots first — the take log is kept shot by shot.'), h('a', { class: 'btn primary', href: `#/p/${P.id}/script` }, 'Go to Script')))); return; }

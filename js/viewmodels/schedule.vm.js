@@ -21,7 +21,7 @@ class ScheduleVM extends ViewModel {
     super(opts);
     this._fx = {
       scenes: opts.scenes || (P => getScenes(P)),
-      locName: opts.locName || ((P, s) => locName(P, s)),
+      locName: opts.locName || ((P, s) => LocationsModel.placeOf(P, s)),
       dayPlan: opts.dayPlan || ((P, d, sc) => dayPlan(P, d, sc)),
       conflicts: opts.conflicts || ((P, d, sc) => dayConflicts(P, d, sc)),
       turnaround: opts.turnaround || ((P, n) => turnaroundWarn(P, n)),

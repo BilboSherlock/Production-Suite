@@ -2,14 +2,6 @@
 /* ===================================================================
    App shell: router, dashboard, theme, shortcuts, project management
    =================================================================== */
-const NAV = [
-  { label: 'Project', items: [['overview', 'Overview', 'layout'], ['bible', 'Series bible', 'layers']] },
-  { label: 'Write', items: [['script', 'Script', 'pen'], ['story', 'Story & treatment', 'book'], ['beats', 'Beat board', 'sticky'], ['cards', 'Corkboard', 'cards'], ['characters', 'Characters', 'network']] },
-  { label: 'Prepare', items: [['breakdown', 'Breakdown', 'tag'], ['shots', 'Shot list', 'camera'], ['board', 'Storyboard', 'image'], ['lookbook', 'Lookbook', 'palette'], ['props', 'Props & wardrobe', 'shirt'], ['pitch', 'Pitch deck', 'deck']] },
-  { label: 'Produce', items: [['schedule', 'Schedule', 'calendar'], ['callsheet', 'Call sheets', 'clipboard'], ['people', 'Cast, crew & casting', 'users'], ['locations', 'Locations', 'pin'], ['budget', 'Budget', 'dollar'], ['tasks', 'Tasks', 'tasks'], ['reports', 'Reports', 'chart']] },
-  { label: 'Direct', items: [['stage', 'Blocking & cues', 'stage'], ['takes', 'Script supervisor', 'list']] },
-];
-const MODE_LABEL = HomeModel.MODE_LABEL;   // kept for older callers
 const effectiveTheme = () => document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 /* theme: 'light' | 'dark' | 'auto' (follows the system) */
 function setTheme(t) {
@@ -156,7 +148,7 @@ function renderShell(view, arg) {
     rail.append(h('div', { class: 'nav-label' }, g.label));
     g.items.forEach(it => { const [k, label, ic, fi] = it, on = fi ? fi.members.includes(view) : k === view, n = ++navN;
       rail.append(h('a', { class: 'nav-a' + (on ? ' on' : ''), 'data-nav': n, 'aria-current': on ? 'page' : null, href: fi ? hubHref(P, it) : `#/p/${P.id}/${k}`,
-        title: (fi ? `${label}: ${fi.members.map(m => featureLabel(P, m)).join(', ')}` : label) + (n <= 9 ? ` (Alt+${n})` : '') }, icon(ic, 18), h('span', { class: 't' }, label))); });
+        title: (fi ? `${label}: ${fi.members.map(m => SettingsModel.featureLabel(P, m)).join(', ')}` : label) + (n <= 9 ? ` (Alt+${n})` : '') }, icon(ic, 18), h('span', { class: 't' }, label))); });
   });
   /* settings and the collapse toggle sit at the foot, so the sections always fit the rail */
   rail.append(h('div', { class: 'grow' }), h('div', { class: 'nav-sep' }),
@@ -171,9 +163,9 @@ function renderShell(view, arg) {
   const title = h('input', { class: 'ptitle', value: P.title, 'aria-label': 'Project title', oninput: e => { P.title = e.target.value; Store.touch(); document.title = P.title + ' — StudioBindahh'; } });
   /* where you are: group › section (a folded hub's tabs show its other sections) */
   const grp = buildNav(P, { flat: true }).find(g => g.items.some(it => it[0] === view));
-  const crumb = grp ? h('span', { class: 'crumb', 'aria-label': 'Current section' }, h('span', { class: 'cg' }, grp.label), icon('right', 12), h('b', {}, featureLabel(P, view))) : null;
+  const crumb = grp ? h('span', { class: 'crumb', 'aria-label': 'Current section' }, h('span', { class: 'cg' }, grp.label), icon('right', 12), h('b', {}, SettingsModel.featureLabel(P, view))) : null;
   const syncBtn = h('button', { class: 'icon-btn', id: 'syncBtn', title: 'Sync', 'aria-label': 'Sync', onclick: () => Sync.panel() }, icon('cloud'), h('i', { id: 'syncDot', class: 'syncdot', style: { position: 'absolute', margin: '10px 0 0 -6px' } }));
-  const top = h('header', { id: 'topbar' }, title, h('span', { class: 'pill accent' }, MODE_LABEL[P.mode] || 'Screenplay'), episodeSwitcher(P), regionChip(P), crumb, h('span', { class: 'grow' }),
+  const top = h('header', { id: 'topbar' }, title, h('span', { class: 'pill accent' }, HomeModel.modeLabel(P.mode)), episodeSwitcher(P), regionChip(P), crumb, h('span', { class: 'grow' }),
     cmdTrigger(),
     histOn ? h('span', { class: 'tb-group' }, hUndo, hRedo) : null,
     h('span', { id: 'savestate', role: 'status' }, h('i'), 'All changes saved'),
@@ -258,7 +250,7 @@ async function createSample(mode) {
     newProp('Camera bag', { category: 'Hand prop', status: 'Needed', source: 'Buy', cost: '85', sceneIds: sid(0) }),
     newProp('Black sedan', { category: 'Vehicle', status: 'Needed', source: 'Rent', vendor: 'City Car Hire', cost: '180', sceneIds: sid(2) }));
   else p.props.push(newProp('Four mismatched chairs', { category: 'Set dressing', qty: 4, status: 'Acquired', sceneIds: sc2.map(x => x.id) }), newProp('Stopped wall clock', { category: 'Hero prop', status: 'Prepped', desc: 'Stopped at 4:10.', sceneIds: sc2.map(x => x.id) }));
-  p.casting.roles = [...allCharacters(p).keys()].slice(0, 3).map(c => { const r = newRole(c), per = p.people.find(x => x.type === 'cast' && normChar(x.character) === c); if (per) { const cd = newCandidate(); cd.name = per.name; cd.status = 'cast'; cd.rating = 5; r.candidates.push(cd); r.castId = cd.id; } return r; });
+  p.casting.roles = [...allCharacters(p).keys()].slice(0, 3).map(c => { const r = CastingModel.newRole(c), per = p.people.find(x => x.type === 'cast' && normChar(x.character) === c); if (per) { const cd = CastingModel.newCandidate(); cd.name = per.name; cd.status = 'cast'; cd.rating = 5; r.candidates.push(cd); r.castId = cd.id; } return r; });
   if (mode === 'screenplay' && sc2.length > 1) {
     p.wardrobe.push(newWardrobe('Grey cardigan', { category: 'Top', characters: ['MARGOT'], look: 'Look 1 — the cinema', status: 'Acquired', source: 'Existing stock', qty: 2, size: 'M', care: 'Delicate wash; needs light ageing', sceneIds: sc2.slice(0, 2).map(x => x.id) }),
       newWardrobe('Soaked raincoat', { category: 'Outerwear', characters: ['THEO'], look: 'Look 1 — in the rain', status: 'Fitting', source: 'Buy', cost: '120', qty: 3, desc: 'Three identical coats: dry, wet and stunt.', sceneIds: sid(0) }),
@@ -267,7 +259,7 @@ async function createSample(mode) {
   }
   const soon = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
   p.tasks.push(Object.assign(newTask('Lock the main location', 'doing'), { dept: 'Production', priority: 'High', due: soon(2) }), Object.assign(newTask('Get insurance certificate', 'todo'), { dept: 'Production', due: soon(5) }), Object.assign(newTask('Source the hero prop', 'done'), { dept: 'Art' }), Object.assign(newTask('Cast the supporting roles', 'todo'), { dept: 'Direction', due: soon(-1) }));
-  linkLegacyTags(p);
+  BreakdownModel.linkLegacy(p);
   await Store.add(p); location.hash = `#/p/${p.id}/script`;
 }
 /* Ctrl+K: the command palette (search, jump, run) — in a project and on the home screen;

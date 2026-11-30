@@ -5,7 +5,6 @@
    (js/models/dpr.model.js), screen state in DprVM; this file draws.
    =================================================================== */
 /** a blank report (the Live desk writes reports too) */
-const newReport = () => DprModel.create();
 
 /** Draw the daily report into `root`. Returns a function that disconnects it. */
 function mountDPR(root, arg) {

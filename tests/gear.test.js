@@ -25,7 +25,7 @@ test('gear: editing, groups, budget and reports', () => {
   eq(GRM.packRows(H, ['Lighting', 'Camera']).map(r => r.grp || r[2]), ['Lighting', 'LED', 'Camera', 'Body']);
   eq(GRM.rentals(H, 2), [{ source: 'Hire Co', items: [b], total: 120 }]);
   eq(GRM.csv(H, 2)[2], ['Lighting', 'LED', 1, 'Hire Co', 60, 2, 120, '', '', 'Needed', '']);
-  eq(PodcastModel.gearCost(b, 2), 120, 'the Podcast suite uses the same rules');
+  eq([GRM.videoKit('podcast').length, GRM.videoKit('photo')], [12, []], 'a camera & lighting kit for filmed podcasts only');
 });
 
 test('gear vm: photo and podcast lists, filters and commands', () => {
@@ -42,4 +42,5 @@ test('gear vm: photo and podcast lists, filters and commands', () => {
   eq(vm.addStarter(), 19); eq(vm.gear.length, 20);
   P.mode = 'podcast'; eq([vm.gear, vm.kind.title], [[], 'Studio Gear & Mics']); eq(vm.addStarter(), 12); eq(P.podcast.gear.length, 12);
   P.podcast.gear[0].rate = 5; vm.toBudget(); eq(P.budget.slice(-1)[0].cat, 'Sound Design & Foley');
+  eq(vm.hasVideoKit, false); P.podcast.medium = 'video'; eq([vm.hasVideoKit, vm.addVideoKit(), P.podcast.gear.length], [true, 12, 24]);
 });

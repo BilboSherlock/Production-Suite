@@ -6,11 +6,6 @@
    of Cast & Crew.
    =================================================================== */
 /* older global names, used by search and data loading */
-const CAST_STATUS = CastingModel.STATUS;
-const castStatusLabel = k => CastingModel.statusLabel(k);
-const newRole = name => CastingModel.newRole(name);
-const newCandidate = () => CastingModel.newCandidate();
-const roleState = r => CastingModel.state(r);
 
 /** builds the Casting tab into root → cleanup */
 function mountCasting(root) {

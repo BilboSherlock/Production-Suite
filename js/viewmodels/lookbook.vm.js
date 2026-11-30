@@ -7,7 +7,7 @@
 class LookbookVM extends ViewModel {
   /**
    * @param {object} [opts]  see ViewModel; plus opts.fx:
-   *   scenes(P);  charNames(P) → every character;  newSlide(kind, o) → a pitch-deck slide (default PitchModel.newSlide)
+   *   scenes(P);  charNames(P) → every character;  PitchModel.newSlide(kind, o) → a pitch-deck slide (default PitchModel.newSlide)
    */
   constructor(opts = {}) {
     super(opts);

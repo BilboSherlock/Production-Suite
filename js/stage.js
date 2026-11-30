@@ -6,14 +6,12 @@
    =================================================================== */
 const SVGNS = 'http://www.w3.org/2000/svg';
 const S = (tag, attrs = {}, ...kids) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); kids.flat().forEach(c => c && e.append(c.nodeType ? c : document.createTextNode(c))); return e; };
-/* the item kinds, colours and rules live in js/models/stage.model.js; these names are kept for older callers */
-const STAGE_COLORS = StageModel.COLORS, KINDS = StageModel.KINDS, PHOTO_ONLY = StageModel.PHOTO_ONLY, STAGE_ONLY = StageModel.STAGE_ONLY;
-const initials = s => StageModel.initials(s);
+/* the item kinds, colours and rules live in js/models/stage.model.js */
 
 function shapeFor(it) {
   const c = it.color || '#8a8f98';
   switch (it.kind) {
-    case 'actor': return [S('circle', { class: 'shape', r: 24 }), S('text', { y: 5 }, initials(it.label)), S('text', { class: 'lbl', y: 44 }, it.label || '')];
+    case 'actor': return [S('circle', { class: 'shape', r: 24 }), S('text', { y: 5 }, StageModel.initials(it.label)), S('text', { class: 'lbl', y: 44 }, it.label || '')];
     case 'chair': return [S('rect', { class: 'shape', x: -17, y: -17, width: 34, height: 34, rx: 2 }), S('rect', { x: -17, y: -21, width: 34, height: 7, rx: 2, fill: 'rgba(0,0,0,.35)' })];
     case 'table': return [S('rect', { class: 'shape', x: -52, y: -30, width: 104, height: 60, rx: 2 }), S('text', { class: 'lbl', y: 5 }, it.label || '')];
     case 'sofa': return [S('rect', { class: 'shape', x: -58, y: -24, width: 116, height: 48, rx: 2 }), S('rect', { x: -58, y: -24, width: 116, height: 12, rx: 2, fill: 'rgba(0,0,0,.3)' })];
@@ -36,9 +34,8 @@ function shapeFor(it) {
   }
 }
 /* stage dimensions -> drawn deck, grid step and scale */
-const stageDeck = plan => StageModel.deck(plan);
 function makeStageSvg(interactive, plan) {
-  const D = stageDeck(plan), svg = S('svg', { class: 'stage-svg', viewBox: `0 0 1000 ${Math.round(D.y + D.h + 80)}`, role: 'img', 'aria-label': 'Stage plan' });
+  const D = StageModel.deck(plan), svg = S('svg', { class: 'stage-svg', viewBox: `0 0 1000 ${Math.round(D.y + D.h + 80)}`, role: 'img', 'aria-label': 'Stage plan' });
   svg.deck = D;
   svg.append(S('rect', { class: 'deck', x: D.x, y: D.y, width: D.w, height: D.h, rx: 2 }));
   for (let k = 1; k * D.step < D.wU; k++) svg.append(S('line', { class: 'gl fine', x1: D.x + D.w / 2 + k * D.step * D.s, y1: D.y, x2: D.x + D.w / 2 + k * D.step * D.s, y2: D.y + D.h }), S('line', { class: 'gl fine', x1: D.x + D.w / 2 - k * D.step * D.s, y1: D.y, x2: D.x + D.w / 2 - k * D.step * D.s, y2: D.y + D.h }));
@@ -208,5 +205,3 @@ Views.stage = function (root) {
   return () => { stopPlayback(); clearTimeout(animT); unbind(); root.parentElement.classList.remove('noscroll'); };
 };
 
-/* where a cue lives in the script: an explicit pin, the script's own cue line, or its trigger text */
-const cueAnchor = (P, c) => StageModel.anchor(P, c, getScenes(P), t => stripRich(t));

@@ -1,0 +1,15 @@
+# Text is stored and checked out with LF everywhere (Windows batch files keep CRLF),
+# so diffs never show line-ending noise whatever core.autocrlf is set to.
+* text=auto eol=lf
+*.bat text eol=crlf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.pdf binary

@@ -19,15 +19,11 @@
 
 /* ---------- session data, shared by every suite ----------
    The rules live in LiveModel (js/models/live.model.js); these names stay for the podcast recorder. */
-const LIVE_ISSUE_CATS = LiveModel.ISSUE_CATS, LIVE_SEV = LiveModel.SEV, CHECK_STAGES = LiveModel.CHECK_STAGES, CHECK_HERE = LiveModel.CHECK_HERE, DELAY_REASONS = LiveModel.DELAY_REASONS;
-const sevColor = s => LiveModel.sevColor(s), sevRank = s => LiveModel.sevRank(s);
 const nowMin = () => LiveModel.msMin(Date.now()), msMin = ms => LiveModel.msMin(ms), durTxt = m => LiveModel.durTxt(m);
-const clockTxt = m => fmtTime(fromMin(m));
+const clockTxt = m => fmtTime(RunModel.fromMin(m));
 const todayISO = () => localISODate();           // the local date (toISOString gave tomorrow's date late in the evening west of UTC)
 /* one record per live session: a shoot day (keyed by day id) or a recording session */
 const liveOf = (P, day) => LiveModel.ensure(P, day);
-const liveLog = (L, msg, kind = '') => LiveModel.log(L, msg, kind, Date.now());
-const dprOf = (P, day) => DprModel.ensure(P, day.id);
 /* change the session from a shared panel: through the screen's view model when it has one (cx.edit), else in place */
 const ldEdit = (cx, fn) => cx.edit ? cx.edit(fn) : (fn(cx.L, cx.P, Date.now()), cx.flash());
 
@@ -94,11 +90,11 @@ function ldTimeline(rows, { from, to, now, showNow, marks = [], onRow }) {
    cx = { P, L, key, redraw, flash, date, items: [{ id, label }], itemWord, issueCats, quickIssues,
           groups: [{ key, label, people: [{ p, sub, call }] }], taskFilter, report: () => report | null } */
 function ldIssueModal(cx, preset = {}) {
-  const { P } = cx, people = P.people.filter(p => p.name), t = Object.assign({ title: '', cat: (cx.issueCats || LIVE_ISSUE_CATS)[0], sev: 'Medium', owner: '', sceneId: '', notes: '' }, preset);
+  const { P } = cx, people = P.people.filter(p => p.name), t = Object.assign({ title: '', cat: (cx.issueCats || LiveModel.ISSUE_CATS)[0], sev: 'Medium', owner: '', sceneId: '', notes: '' }, preset);
   const f = (l, el, wide) => h('div', { class: 'field', style: { marginBottom: 0, gridColumn: wide ? '1 / -1' : null } }, h('label', { class: 'lbl' }, l), el);
   const body = h('div', { class: 'fx-grid' }, f('What is the problem?', h('input', { class: 'inp', value: t.title, placeholder: 'Camera A won’t power on', oninput: e => { t.title = e.target.value; } }), true),
-    f('Category', h('select', { class: 'inp', onchange: e => { t.cat = e.target.value; } }, (cx.issueCats || LIVE_ISSUE_CATS).map(c => h('option', { selected: c === t.cat }, c)))),
-    f('Severity', h('select', { class: 'inp', onchange: e => { t.sev = e.target.value; } }, LIVE_SEV.map(([s]) => h('option', { selected: s === t.sev }, s)))),
+    f('Category', h('select', { class: 'inp', onchange: e => { t.cat = e.target.value; } }, (cx.issueCats || LiveModel.ISSUE_CATS).map(c => h('option', { selected: c === t.cat }, c)))),
+    f('Severity', h('select', { class: 'inp', onchange: e => { t.sev = e.target.value; } }, LiveModel.SEV.map(([s]) => h('option', { selected: s === t.sev }, s)))),
     f('Owner', h('select', { class: 'inp', onchange: e => { t.owner = e.target.value; } }, h('option', { value: '' }, 'Unassigned'), people.map(p => h('option', { value: p.name, selected: p.name === t.owner }, `${p.name}${p.role ? ' — ' + p.role : p.character ? ' — ' + p.character : ''}`)))),
     (cx.items || []).length ? f(cx.itemWord || 'Scene', h('select', { class: 'inp', onchange: e => { t.sceneId = e.target.value; } }, h('option', { value: '' }, '—'), cx.items.map(s => h('option', { value: s.id, selected: s.id === t.sceneId }, s.label.slice(0, 44))))) : null,
     f('Notes', h('textarea', { class: 'inp', rows: 2, value: t.notes, oninput: e => { t.notes = e.target.value; } }), true));
@@ -114,11 +110,11 @@ function ldAddIssue(cx, t) { return ldEdit(cx, (L, P, at) => LiveModel.addIssue(
 function ldProblems(cx) {
   const { L } = cx, open = L.issues.filter(i => i.status !== 'Resolved'), crit = open.filter(i => i.sev === 'Critical' || i.sev === 'High');
   const sorted = LiveModel.sortIssues(L.issues), st = (id, v) => ldEdit(cx, (L, P, at) => LiveModel.setIssueStatus(L, id, v, at));
-  const quick = h('input', { class: 'inp ld-quick', placeholder: '+ What went wrong? Enter to log', onkeydown: e => { if (e.key === 'Enter' && e.target.value.trim()) { const v = e.target.value; e.target.value = ''; ldAddIssue(cx, { title: v, cat: ldGuessCat(v, cx.issueCats || LIVE_ISSUE_CATS) }); } } });
+  const quick = h('input', { class: 'inp ld-quick', placeholder: '+ What went wrong? Enter to log', onkeydown: e => { if (e.key === 'Enter' && e.target.value.trim()) { const v = e.target.value; e.target.value = ''; ldAddIssue(cx, { title: v, cat: ldGuessCat(v, cx.issueCats || LiveModel.ISSUE_CATS) }); } } });
   const card = iss => {
     const sc = (cx.items || []).find(x => x.id === iss.sceneId), isOpen = iss.status !== 'Resolved';
-    return h('div', { class: 'ld-issue' + (isOpen ? '' : ' done'), 'data-key': iss.id, style: { borderLeftColor: sevColor(iss.sev) } },
-      h('div', { class: 'ld-row' }, h('span', { class: 'ld-sev', style: { background: sevColor(iss.sev) } }, iss.sev), h('b', { class: 'grow clip2' }, iss.title), h('span', { class: 'ld-time' }, iss.tc != null ? fmtTimeSec(iss.tc) : clockTxt(msMin(iss.at)))),
+    return h('div', { class: 'ld-issue' + (isOpen ? '' : ' done'), 'data-key': iss.id, style: { borderLeftColor: LiveModel.sevColor(iss.sev) } },
+      h('div', { class: 'ld-row' }, h('span', { class: 'ld-sev', style: { background: LiveModel.sevColor(iss.sev) } }, iss.sev), h('b', { class: 'grow clip2' }, iss.title), h('span', { class: 'ld-time' }, iss.tc != null ? PodLiveModel.fmtSec(iss.tc) : clockTxt(msMin(iss.at)))),
       h('div', { class: 'ld-meta' }, [iss.cat, sc && sc.label, iss.owner && '@' + iss.owner, iss.status !== 'Open' && iss.status].filter(Boolean).join(' · ')), iss.notes ? h('div', { class: 'ld-note' }, iss.notes) : null,
       h('div', { class: 'ld-acts' },
         isOpen ? h('button', { class: 'btn sm', onclick: () => st(iss.id, 'Resolved') }, icon('check', 13), 'Resolve') : h('button', { class: 'btn sm ghost', onclick: () => st(iss.id, 'Open') }, 'Reopen'),
@@ -134,9 +130,9 @@ function ldProblems(cx) {
 function ldTasks(cx) {
   const { P } = cx, list = LiveModel.openTasks(P, cx.taskFilter);
   const quick = h('input', { class: 'inp ld-quick', placeholder: '+ Add a task for today, Enter', onkeydown: e => { if (e.key === 'Enter' && e.target.value.trim()) { const v = e.target.value; e.target.value = ''; ldEdit(cx, (L, P, at) => LiveModel.addTask(P, L, v, cx.date || todayISO(), at)); } } });
-  const row = t => h('div', { class: 'ld-task' + (taskOverdue(t) ? ' overdue' : '') + (t.status === 'blocked' ? ' blocked' : ''), 'data-key': t.id },
+  const row = t => h('div', { class: 'ld-task' + (TaskModel.isOverdue(t) ? ' overdue' : '') + (t.status === 'blocked' ? ' blocked' : ''), 'data-key': t.id },
     h('button', { class: 'ld-chk s-' + t.status, title: 'Tap to move on: to do → in progress → done', 'aria-label': 'Advance task', onclick: () => ldEdit(cx, (L, P, at) => LiveModel.advanceTask(P, L, t.id, at)) }, t.status === 'doing' ? '◐' : ''),
-    h('div', { class: 'grow', style: { minWidth: 0 } }, h('div', { class: 'clip2' }, t.title), h('div', { class: 'ld-meta' }, [t.assignee, t.dept, t.due && (taskOverdue(t) ? 'overdue · ' : '') + fmtDateShort(t.due), t.status === 'blocked' && 'BLOCKED'].filter(Boolean).join(' · '))),
+    h('div', { class: 'grow', style: { minWidth: 0 } }, h('div', { class: 'clip2' }, t.title), h('div', { class: 'ld-meta' }, [t.assignee, t.dept, t.due && (TaskModel.isOverdue(t) ? 'overdue · ' : '') + fmtDateShort(t.due), t.status === 'blocked' && 'BLOCKED'].filter(Boolean).join(' · '))),
     t.status !== 'blocked' ? ibtn('alert', 'Mark blocked', () => ldEdit(cx, (L, P) => LiveModel.setBlocked(P, t.id, true))) : ibtn('rotate', 'Unblock', () => ldEdit(cx, (L, P) => LiveModel.setBlocked(P, t.id, false))));
   const blocked = list.filter(t => t.status === 'blocked').length;
   return ldPanel(cx.key + ':tasks', { title: 'Tasks', ico: 'tasks', count: list.length || '', tone: blocked ? 'bad' : '', hint: blocked ? `${blocked} blocked` : list.length ? `${list.length} open` : 'all done',
@@ -147,12 +143,12 @@ function ldCheckin(cx) {
   const { L } = cx, groups = (cx.groups || []).filter(g => g.people.length || g.always);
   if (!groups.length) return null;
   const wk = 'ldWho:' + cx.key; if (!groups.some(g => g.key === UI[wk])) UI[wk] = groups[0].key;
-  const g = groups.find(x => x.key === UI[wk]), all = groups.flatMap(x => x.people), here = all.filter(x => CHECK_HERE.includes((L.checkins[x.p.id] || {}).status)).length;
+  const g = groups.find(x => x.key === UI[wk]), all = groups.flatMap(x => x.people), here = all.filter(x => LiveModel.CHECK_HERE.includes((L.checkins[x.p.id] || {}).status)).length;
   const row = ({ p, sub, call }) => {
-    const c = L.checkins[p.id] || { status: 'Called' }, cl = call != null ? toMin(call) : null, late = cl != null && c.at && CHECK_HERE.includes(c.status) && msMin(c.at) > cl + 5;
+    const c = L.checkins[p.id] || { status: 'Called' }, cl = call != null ? RunModel.toMin(call) : null, late = cl != null && c.at && LiveModel.CHECK_HERE.includes(c.status) && msMin(c.at) > cl + 5;
     return h('div', { class: 'ld-person st-' + c.status.replace(/\s/g, ''), 'data-key': p.id }, avatar(p, 32),
       h('div', { class: 'grow', style: { minWidth: 0 } }, h('div', { class: 'clip', style: { fontWeight: 600 } }, p.name || p.character || 'Unnamed'), h('div', { class: 'ld-meta clip' }, [sub, cl != null && `call ${clockTxt(cl)}`, c.at && `${c.status} ${clockTxt(msMin(c.at))}`, late && 'LATE'].filter(Boolean).join(' · '))),
-      h('select', { class: 'ld-st', 'aria-label': 'Status of ' + (p.name || 'person'), onchange: e => { const v = e.target.value; ldEdit(cx, (L, P, at) => LiveModel.checkIn(L, p, v, at)); } }, CHECK_STAGES.map(s => h('option', { selected: s === c.status }, s))));
+      h('select', { class: 'ld-st', 'aria-label': 'Status of ' + (p.name || 'person'), onchange: e => { const v = e.target.value; ldEdit(cx, (L, P, at) => LiveModel.checkIn(L, p, v, at)); } }, LiveModel.CHECK_STAGES.map(s => h('option', { selected: s === c.status }, s))));
   };
   return ldPanel(cx.key + ':checkin', { title: 'Check-in', ico: 'users', count: `${here}/${all.length}`, hint: `${here} of ${all.length} here`,
     tools: groups.length > 1 ? [h('div', { class: 'seg sm' }, groups.map(x => h('button', { class: x.key === g.key ? 'on' : '', onclick: () => { UI[wk] = x.key; cx.redraw(); } }, `${x.label} ${x.people.length}`)))] : null,
@@ -160,7 +156,7 @@ function ldCheckin(cx) {
 }
 function ldActivity(cx) {
   const { L } = cx, note = h('input', { class: 'inp ld-quick', placeholder: '+ Note for the log, Enter', onkeydown: e => { if (e.key === 'Enter' && e.target.value.trim()) { const v = e.target.value.trim(); e.target.value = ''; ldEdit(cx, (L, P, at) => LiveModel.log(L, v, 'note', at)); } } });
-  const row = x => h('div', { class: 'ld-ev k-' + x.kind }, h('span', { class: 'ld-time' }, x.tc != null ? fmtTimeSec(x.tc) : clockTxt(msMin(x.at))), h('span', {}, x.msg));
+  const row = x => h('div', { class: 'ld-ev k-' + x.kind }, h('span', { class: 'ld-time' }, x.tc != null ? PodLiveModel.fmtSec(x.tc) : clockTxt(msMin(x.at))), h('span', {}, x.msg));
   return ldPanel(cx.key + ':log', { title: 'Activity', ico: 'list', count: L.log.length || '', open: false, hint: L.log[0] ? L.log[0].msg.slice(0, 40) : '',
     tools: cx.toReport ? [h('button', { class: 'btn sm ghost', title: 'Copy the log into the daily report notes', onclick: () => { cx.toReport(); toast('Activity log added to the daily report'); } }, 'To report')] : null,
     body: () => [note, ldList(cx.key + ':log', L.log, row, { limit: 8, cls: 'ld-list ld-log' }, cx.redraw)] }, cx.redraw);

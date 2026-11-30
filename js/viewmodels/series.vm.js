@@ -1,15 +1,18 @@
 'use strict';
 /* ===================================================================
-   Series bible — VIEW MODEL. Joining or leaving a series, the shared
-   bible (text, characters, season arcs), the episode guide, and
-   copying the bible to every other episode. No DOM. See js/mvvm.js.
+   Series bible — VIEW MODEL. The bible (text, characters, season arcs).
+   For a script project: joining or leaving a series, the episode guide,
+   and copying the bible to every other episode (each episode is its own
+   project). In a show (P.show, js/models/show.model.js) the episodes are
+   already in this project, so the bible is simply the show's: no linking,
+   numbering or guide. No DOM. See js/mvvm.js.
    =================================================================== */
 
 class SeriesVM extends ViewModel {
   /**
    * @param {object} [opts]  see ViewModel; plus opts.fx (defaults use the app):
    *   projects() → every project;  persist(project) → saves another episode (async);  add(project) → stores a new one (async);
-   *   blankProject(mode, title);  defType(mode);  newPerson(type);  charsOf(P) → Set of speaking characters;
+   *   blankProject(mode, title);  defType(mode);  PeopleModel.newPerson(type);  charsOf(P) → Set of speaking characters;
    *   pagesOf(P) → page count;  esc(text);  now() → ms;  delay → ms before typing is copied to other episodes
    */
   constructor(opts = {}) {
@@ -29,10 +32,17 @@ class SeriesVM extends ViewModel {
   /* ---------- what the view shows ---------- */
   get S() { return this.P.series || null; }
   get B() { return this.S ? SeriesModel.ensure(this.S) : null; }
-  get episodes() { return this.P.series ? SeriesModel.episodes(this._fx.projects(), this.P.series.id) : []; }
-  get tab() { const t = this._ui.bibleTab; return ['bible', 'chars', 'arcs', 'guide'].includes(t) ? t : 'bible'; }
+  get episodes() { return this.P.series && !this.inShow ? SeriesModel.episodes(this._fx.projects(), this.P.series.id) : []; }
+  /** a show keeps its episodes itself (js/show.js), so its bible has no episode guide */
+  get inShow() { return !!this.P.show; }
+  get tabs() { return [['bible', 'Bible'], ['chars', 'Characters'], ['arcs', 'Season arcs'], ...(this.inShow ? [] : [['guide', 'Episode guide']])]; }
+  get tab() { const t = this._ui.bibleTab; return this.tabs.some(x => x[0] === t) ? t : 'bible'; }
   get code() { return SeriesModel.epCode(this.S); }
-  get seasons() { return SeriesModel.seasons(this.episodes, this.B); }
+  /** under the title: 'S01E04 · 6 episodes' (a show: just its episode count) */
+  get subtitle() { const n = this.inShow ? ShowModel.live(this.P.show).length : this.episodes.length, c = `${n} episode${n === 1 ? '' : 's'}`; return this.inShow ? c : `${this.code} · ${c}`; }
+  /** the seasons with an arc: the series' (or the show's) seasons plus any added by hand */
+  get seasons() { return SeriesModel.seasons(this._seasonEps(), this.B); }
+  _seasonEps() { return this.inShow ? ShowModel.seasons(this.P.show).map(n => ({ series: { season: n } })) : this.episodes; }
   /** the characters with how many episodes each speaks in ('' while unnamed) */
   get characters() {
     const eps = this.episodes;
@@ -49,7 +59,7 @@ class SeriesVM extends ViewModel {
   async share() {
     clearTimeout(this._t); this._t = null;
     const P = this._owner || this.P; this._owner = null; if (!P || !P.series) return 0;
-    const changed = SeriesModel.share(P, SeriesModel.episodes(this._fx.projects(), P.series.id), this._fx.now());
+    const changed = P.show ? [] : SeriesModel.share(P, SeriesModel.episodes(this._fx.projects(), P.series.id), this._fx.now());   // a show's bible is its own
     P.updated = this._fx.now();
     for (const e of changed) { try { await this._fx.persist(e); } catch (x) { console.warn(x); } }
     if (P === this.P) this._store.touch();
@@ -67,6 +77,8 @@ class SeriesVM extends ViewModel {
 
   /* ---------- commands ---------- */
   startSeries(name, season, ep) { return this.commit(P => SeriesModel.start(P, name, season, ep)); }
+  /** a show's bible, named after the show */
+  startShowBible() { return this.startSeries(this.P.title, 1, 1); }
   leave() { clearTimeout(this._t); this._t = null; this._owner = null; return this.commit(P => SeriesModel.leave(P)); }
   setName(v) { return this._bible(() => SeriesModel.setName(this.S, v), { typing: true }); }
   setText(k, v) { return this._bible(() => SeriesModel.setText(this.B, k, v), { typing: true }); }
@@ -79,7 +91,7 @@ class SeriesVM extends ViewModel {
   castFromBible() {
     return this.commit(P => { const names = SeriesModel.castMissing(this.B, P.people); P.people = P.people || []; names.forEach(n => { const x = this._fx.newPerson('cast'); x.character = n; P.people.push(x); }); return names.length; });
   }
-  addSeason() { return this._bible(() => SeriesModel.addSeason(this.B, this.episodes)); }
+  addSeason() { return this._bible(() => SeriesModel.addSeason(this.B, this._seasonEps())); }
   setArc(season, v) { return this._bible(() => SeriesModel.setArc(this.B, season, v), { typing: true }); }
   /** change an episode's season / number (any episode of the series) */
   async renumber(id, season, ep) {

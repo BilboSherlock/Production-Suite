@@ -1,12 +1,11 @@
 'use strict';
 /* ===================================================================
-   Series & episodes — each episode is its own project; a series links
-   them and shares one bible (premise, tone, rules, arcs, characters).
-   VIEW. Rules: js/models/series.model.js; screen state and commands:
-   js/viewmodels/series.vm.js. These names are kept for older callers.
+   Series bible — VIEW. For a script project each episode is its own
+   project and a series links them, sharing one bible (premise, tone,
+   rules, arcs, characters). A show (podcast) already holds its episodes,
+   so its bible is just the show's. Rules: js/models/series.model.js;
+   screen state and commands: js/viewmodels/series.vm.js.
    =================================================================== */
-const blankBible = SeriesModel.blankBible, epCode = SeriesModel.epCode;
-const episodesOf = sid => SeriesModel.episodes(Object.values(Store.projects), sid);
 
 Views.bible = function (root) {
   const vm = new SeriesVM(), wrap = h('div', { class: 'page' }); root.append(wrap);
@@ -14,6 +13,10 @@ Views.bible = function (root) {
   const ta = (key, label, ph, rows = 4) => field(label, h('textarea', { class: 'inp', 'data-key': key, rows, placeholder: ph, value: vm.B[key] || '', oninput: e => vm.setText(key, e.target.value) }));
 
   function startForm() {
+    if (vm.inShow) return [h('div', { class: 'page-h', 'data-key': 'start-h' }, h('h2', {}, 'Show bible')),
+      h('div', { class: 'card', 'data-key': 'start', style: { padding: '22px' } },
+        h('p', { style: { marginTop: 0 } }, 'One bible for the whole show — premise, tone, rules, season arcs and recurring characters. Every episode in this project shares it.'),
+        h('button', { class: 'btn primary', onclick: () => vm.startShowBible() }, 'Start the show bible'))];
     const name = h('input', { class: 'inp', value: vm.P.title }), season = h('input', { class: 'inp', type: 'number', min: 1, value: 1, style: { width: '90px' } }), ep = h('input', { class: 'inp', type: 'number', min: 1, value: 1, style: { width: '90px' } });
     return [h('div', { class: 'page-h', 'data-key': 'start-h' }, h('h2', {}, 'Series bible')),
       h('div', { class: 'card', 'data-key': 'start', style: { padding: '22px' } },
@@ -58,12 +61,12 @@ Views.bible = function (root) {
   function draw() {
     if (!vm.S) { wrap.style.maxWidth = '720px'; return morph(wrap, startForm()); }
     wrap.style.maxWidth = '980px';
-    const S = vm.S, n = vm.episodes.length, tab = vm.tab;
-    morph(wrap, [h('div', { class: 'page-h', 'data-key': 'head' }, h('div', {}, h('input', { class: 'ptitle', value: S.name, style: { fontSize: '22px', fontWeight: 750, border: 0, background: 'transparent' }, oninput: e => vm.setName(e.target.value) }), h('div', { class: 'muted' }, `${vm.code} · ${n} episode${n === 1 ? '' : 's'}`)), h('span', { class: 'grow' }),
+    const S = vm.S, tab = vm.tab;
+    morph(wrap, [h('div', { class: 'page-h', 'data-key': 'head' }, h('div', {}, h('input', { class: 'ptitle', value: S.name, style: { fontSize: '22px', fontWeight: 750, border: 0, background: 'transparent' }, oninput: e => vm.setName(e.target.value) }), h('div', { class: 'muted' }, vm.subtitle)), h('span', { class: 'grow' }),
       h('button', { class: 'btn sm', onclick: () => printNode(h('div', { class: 'print-doc', html: vm.bibleHtml() })) }, icon('print', 15), 'Print bible'),
-      h('button', { class: 'btn sm', onclick: () => renumberModal(vm, vm.P.id) }, 'Episode number'),
-      h('button', { class: 'btn sm ghost', onclick: async () => { if (await confirmBox('Take this episode out of the series? Its script and data are kept.', 'Remove')) vm.leave(); } }, 'Leave series')),
-      h('div', { class: 'tabs', 'data-key': 'tabs' }, [['bible', 'Bible'], ['chars', 'Characters'], ['arcs', 'Season arcs'], ['guide', 'Episode guide']].map(([k, l]) => h('button', { class: k === tab ? 'on' : '', onclick: () => vm.setTab(k) }, l))),
+      vm.inShow ? null : h('button', { class: 'btn sm', onclick: () => renumberModal(vm, vm.P.id) }, 'Episode number'),
+      vm.inShow ? null : h('button', { class: 'btn sm ghost', onclick: async () => { if (await confirmBox('Take this episode out of the series? Its script and data are kept.', 'Remove')) vm.leave(); } }, 'Leave series')),
+      h('div', { class: 'tabs', 'data-key': 'tabs' }, vm.tabs.map(([k, l]) => h('button', { class: k === tab ? 'on' : '', onclick: () => vm.setTab(k) }, l))),
       h('div', { 'data-key': 'tab-' + tab }, tab === 'chars' ? charsTab() : tab === 'arcs' ? arcsTab() : tab === 'guide' ? guideTab() : bibleTab())]);
   }
   const unbind = bindView(vm, draw);

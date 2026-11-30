@@ -17,10 +17,10 @@ class BudgetVM extends ViewModel {
     super(opts);
     const fx = opts.fx || {};
     this._fx = Object.assign({
-      fringeName: P => typeof finFringeName === 'function' ? finFringeName(P) : 'Fringes & payroll',
+      fringeName: P => fringeName(P),
       taxName: typeof TERM !== 'undefined' && TERM.tax ? TERM.tax : 'Tax',
       fromRates: typeof buildBudgetFromRates === 'function' ? buildBudgetFromRates : null,
-      gearCats: () => typeof finGearCats === 'function' ? finGearCats() : {},
+      gearCats: () => Object.assign({}, GearModel.KINDS.photo.budget, GearModel.KINDS.podcast.budget),   // podcast names win over photo ones
       today: () => localISODate(),
     }, fx);
     this.view = this.uiState('budget', { tab: 'dash', open: {}, collapsed: {}, shown: 200, lines: { q: '', over: false }, exp: { q: '', status: '', cat: '', line: '', month: '' } });
@@ -59,7 +59,6 @@ class BudgetVM extends ViewModel {
   fm(n) { return BudgetModel.money(this.P, n); }
   fs(n) { return BudgetModel.short(this.P, n); }
   line(id) { return BudgetModel.line(this.P, id); }
-  lineRow(c, id) { return c.lines.get(id); }
   statusLabel(c) { return (BudgetModel.STATUS_LABEL[c.status] || BudgetModel.STATUS_LABEL.empty); }
   alerts(c) { return BudgetModel.alerts(this.P, c, n => this.fm(n)); }
   overLines(c) { return BudgetModel.overLines(this.P, c); }

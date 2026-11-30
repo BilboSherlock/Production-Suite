@@ -239,7 +239,23 @@ function menu(anchor, items) {
   setTimeout(() => document.addEventListener('mousedown', _menuOut, true), 0);
 }
 
+/* ---------- page parts ---------- */
+/** a page heading: title, a muted line under it, and buttons on the right */
+const pageShell = (title, sub, ...right) => h('div', { class: 'page-h' }, h('div', {}, h('h2', {}, title), sub ? h('div', { class: 'muted small', style: { marginTop: '3px' } }, sub) : null), h('span', { class: 'grow' }), h('div', { class: 'row', style: { flexWrap: 'wrap' } }, right));
+/** a labelled field (w: its flex share in a row) */
+const fld = (label, el, w) => h('div', { class: 'field', style: Object.assign({ marginBottom: 0 }, w ? { flex: w } : {}) }, h('label', { class: 'lbl' }, label), el);
+
 /* ---------- file helpers ---------- */
+/** an image file shrunk to a JPEG thumbnail → { thumb (data URL), w, h } (the original size) */
+async function thumbOf(file, max = 300, q = 0.62) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return { thumb: c.toDataURL('image/jpeg', q), w: img.width, h: img.height };
+  } finally { URL.revokeObjectURL(url); }
+}
+
 /* content is text, or bytes (a Uint8Array). The file's address is kept for a minute: a big file
    on a slow tablet is still being saved long after the click, and taking the address away early
    leaves a cut-off file. */
@@ -404,7 +420,7 @@ const Store = {
     Store.dirty = false;
     try { await DB.put(P); if (!Store.dirty) setSaveState('saved'); if (window.Sync) Sync.queuePush(P); } catch (e) { Store.dirty = true; setSaveState('error'); toast('Could not save: ' + (e.message || e), true); }
   },
-  async add(p) { if (p.show) ShowModel.attach(p, () => epBlank(p.mode), Date.now()); if (typeof finEnsure === 'function') finEnsure(p); Store.projects[p.id] = p; if (Store.persist) await DB.put(p); },
+  async add(p) { if (p.show) ShowModel.attach(p, () => epBlank(p.mode), Date.now()); BudgetModel.ensure(p, { fringeName: fringeName(p) }); Store.projects[p.id] = p; if (Store.persist) await DB.put(p); },
   async remove(id) { delete Store.projects[id]; if (Store.persist) await DB.del(id); if (window.Sync) Sync.removed(id); },
 };
 
@@ -427,7 +443,7 @@ function epBlank(mode) {
 function blankProject(mode = 'screenplay', title = 'Untitled') {
   const p = blankProjectRaw(mode, title);
   if (SHOW_MODES.includes(mode)) { ShowModel.attach(p, () => epBlank(mode), p.created); p.show.episodes[0].title = ''; }   // a new show starts with an untitled episode #1
-  const rg = (typeof Prefs !== 'undefined' && REGIONS[Prefs.region]) ? Prefs.region : 'US', d = REGIONS[rg];
+  const rg = (typeof Prefs !== 'undefined' && RegionModel.REGIONS[Prefs.region]) ? Prefs.region : 'US', d = RegionModel.REGIONS[rg];
   p.settings.region = rg; p.settings.currency = d.currency; if (rg !== 'US') { p.settings.dayHours = d.dayHours; p.settings.mealHours = d.mealHours; p.settings.turnaround = d.turnaround; }
   return p;
 }
@@ -456,10 +472,10 @@ function migrate(p) {
   p.settings = Object.assign({}, d.settings, p.settings);
   p.meta = Object.assign({}, d.meta, p.meta);
   p.stage = p.stage || { plans: [] };
-  if (typeof finEnsure === 'function') { try { finEnsure(p); } catch (e) { console.warn('finance migrate', e); } }
+  try { BudgetModel.ensure(p, { fringeName: fringeName(p) }); } catch (e) { console.warn('finance migrate', e); }
   p.photo = Object.assign(blankPhoto(), p.photo || {}); p.photo.brief = Object.assign(blankPhoto().brief, p.photo.brief || {});
   p.podcast = Object.assign(blankPodcast(), p.podcast || {}); p.podcast.notes = Object.assign(blankPodcast().notes, p.podcast.notes || {});
-  if (typeof linkLegacyTags === 'function') { try { linkLegacyTags(p); } catch (e) { console.warn('legacy tag link', e); } }
+  try { BreakdownModel.linkLegacy(p); } catch (e) { console.warn('legacy tag link', e); }
   return p;
 }
 const cur = () => Store.P;
@@ -468,7 +484,7 @@ const cur = () => Store.P;
    Script model
    =================================================================== */
 /* element types, capitals, what Enter makes next and each mode's default line: js/models/script.model.js */
-const { TYPES, CAPS, NEXT, DEFAULT_TYPE } = ScriptModel;
+const { TYPES } = ScriptModel;
 const gapOf = t => (t === 'paren' || t === 'dialogue') ? 0 : (t === 'scene' || t === 'act') ? 2 : 1;
 const HEAD_DASH = /\s+(?:-{1,3}|–|—)\s+/;
 const TOD_WORD = /\b(DAWN|SUNRISE|MORNING|DAY|NOON|AFTERNOON|EVENING|SUNSET|DUSK|TWILIGHT|NIGHT|MIDNIGHT|CONTINUOUS|LATER|MOMENTS LATER|SAME|SAME TIME)\b/i;
@@ -532,8 +548,6 @@ function sceneCast(p, s) {
   p.tags.forEach(t => { if (t.sceneId === s.id && t.cat === 'cast') set.add(normChar(t.text)); });
   return set;
 }
-const sceneByIdMap = p => Object.fromEntries(getScenes(p).map(s => [s.id, s]));
-const sceneLabel = s => s ? `${s.num}. ${s.label}` : '';
 function allCharacters(p) {
   const m = new Map();
   p.blocks.forEach(b => { if (b.type === 'character') { const c = normChar(b.text); if (c) m.set(c, (m.get(c) || 0) + 1); } });
@@ -737,14 +751,10 @@ const UI = { scene: null, shotScene: 'all', callDay: null, peopleTab: 'cast', bd
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* regex source matching a phrase and its plural / singular form, and its canonical singular key
    (the rules live in js/models/breakdown.model.js) */
-const pluralPattern = text => BreakdownModel.plural(text);
-const singularKey = text => BreakdownModel.key(text);
 /* a tag's / item's assigned characters, always as a list (older data stored a single name) */
 const whoOf = t => Array.isArray(t.who) ? t.who : (t.who ? [t.who] : []);
 
 /* the location a scene is actually shot at: the linked Location profile if set, otherwise the heading's text */
-const locName = (P, s) => LocationsModel.placeOf(P, s);
-
 
 /* ===================================================================
    Device support — tablets and touch screens

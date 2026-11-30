@@ -240,8 +240,5 @@ const ScheduleModel = {
 };
 
 /* names the rest of the app already uses (samples, live dashboard, daily report, call sheets) */
-const DAY_KINDS = ScheduleModel.STAGE_KINDS;
-const stripCls = s => ScheduleModel.stripClass(s);
 const newDay = (P, date = '') => ScheduleModel.createDay(P, date);
-const dayScenes = (P, d, scenes) => ScheduleModel.dayScenes(P, d, scenes);
 const addDays = (iso, n, skipWeekend) => ScheduleModel.addDays(iso, n, skipWeekend);

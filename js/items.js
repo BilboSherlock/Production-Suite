@@ -7,18 +7,15 @@
    js/viewmodels/items.vm.js.
    =================================================================== */
 /* older global names, used by the Breakdown, search, region and sample projects */
-const ITEM_KINDS = ItemsModel.KINDS;
-const newItem = (kind, name, o) => ItemsModel.newItem(kind, name, o);
-const newProp = (name, o) => newItem('props', name, o);
-const newWardrobe = (name, o) => newItem('wardrobe', name, o);
-const itemCost = x => ItemsModel.cost(x);
+const newProp = (name, o) => ItemsModel.newItem('props', name, o);
+const newWardrobe = (name, o) => ItemsModel.newItem('wardrobe', name, o);
 const statusClass = s => 'st st-' + String(s).toLowerCase().replace(/[^a-z]/g, '');
 const allCharNames = P => [...new Set([...allCharacters(P).keys(), ...P.people.filter(p => p.type === 'cast' && p.character).map(p => normChar(p.character)), ...P.casting.roles.map(r => normChar(r.name))].filter(Boolean))];
 
 /* breakdown tags that have no element yet (only older projects; new tags always link) */
-const unlinkedTags = (P, kind) => P.tags.filter(t => ITEM_KINDS[kind].tagMap[t.cat] && !(t.itemId && itemById(P, t.itemId)));
+const unlinkedTags = (P, kind) => P.tags.filter(t => ItemsModel.KINDS[kind].tagMap[t.cat] && !(t.itemId && BreakdownModel.byId(P, t.itemId)));
 function untrackedItems(P, kind) {
-  const m = new Map(); unlinkedTags(P, kind).forEach(t => { const k = singularKey(t.text); if (!m.has(k)) m.set(k, { key: k, name: t.text, existing: null, scenes: new Set() }); m.get(k).scenes.add(t.sceneId); });
+  const m = new Map(); unlinkedTags(P, kind).forEach(t => { const k = BreakdownModel.key(t.text); if (!m.has(k)) m.set(k, { key: k, name: t.text, existing: null, scenes: new Set() }); m.get(k).scenes.add(t.sceneId); });
   return [...m.values()];
 }
 const needsLink = () => true;

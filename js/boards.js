@@ -8,10 +8,6 @@
    js/viewmodels/boards.vm.js. Drawing: js/sbstudio.js, js/sbrender.js.
    =================================================================== */
 /* older global names, used by the drawing studio and the podcast suite */
-const ASPECTS = BoardsModel.ASPECTS;
-const INK = ['#111111', '#d12f3a', '#e8830c', '#1e8e54', '#2468d8', '#7a45c9', '#8a8f98'];
-const SEQ_COLORS = BoardsModel.SEQ_COLORS;
-const newFrame = o => BoardsModel.newFrame(o);
 
 Views.board = function (root) {
   const vm = new BoardsVM(), P = Store.P;
@@ -109,7 +105,6 @@ Views.board = function (root) {
 
   /* ---------- animatic: stills hold, camera moves play ---------- */
   function playlist() { return vm.frames.slice(); }
-  async function drawAt(c, b, t) { const f = SBR.ensureLayers(SBD.clone(b), ar(), uid); await SBR.ready(f); SBR.renderFrame(c.getContext('2d'), c.width, c.height, f, ar(), t); }
   function present(start) {
     const list = playlist(); if (!list.length) return toast('Nothing to present yet — add some frames.', true);
     let i = start, raf = 0, t0 = 0, playingNow = false; const cv = h('canvas', { width: 1280, height: Math.round(1280 / ar()), style: { maxWidth: '100%', maxHeight: '78vh', background: '#fff' } }), stage = h('div', { class: 'stagebox' }, cv), cap = h('div', { class: 'cap' }), info = h('span', {});

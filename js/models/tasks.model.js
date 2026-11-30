@@ -85,7 +85,5 @@ const TaskModel = {
 };
 
 /* names the rest of the app already uses (overview, live desk, search, samples) */
-const TASK_COLS = TaskModel.COLS;
 const PRIORITIES = TaskModel.PRIORITIES;
 const newTask = (title, status = 'todo') => TaskModel.create(title, status);
-const taskOverdue = t => TaskModel.isOverdue(t);

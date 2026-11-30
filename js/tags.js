@@ -8,7 +8,6 @@ const TAG_COLORS = ['#e5484d', '#e8830c', '#e8a40c', '#1e8e54', '#12a594', '#246
 const TAG_PRESETS = [['Hero', '#e8a40c'], ['VFX', '#6e56cf'], ['Stunt', '#e5484d'], ['Drone', '#2468d8'], ['Insert', '#12a594'], ['Cutaway', '#8a6d3b'], ['Pickup', '#e8830c'], ['Green screen', '#1e8e54'], ['SFX', '#d6409f'], ['Night', '#3e63dd'], ['Water', '#00a2c7'], ['Crane / jib', '#7c6f64'], ['2nd unit', '#687076'], ['Handheld', '#ca8a04']];
 const shotTagList = P => (P.shotTags = P.shotTags || []);
 const tagById = (P, id) => shotTagList(P).find(t => t.id === id);
-const shotTagIds = s => s.tags || (s.tags = []);
 const allShotsOf = P => [...P.shots, ...((P.photo && P.photo.shots) || [])];
 const tagCount = (P, id) => allShotsOf(P).filter(s => (s.tags || []).includes(id)).length;
 const textOn = hex => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111' : '#fff'; };
@@ -20,7 +19,6 @@ function newShotTag(P, name, color) {
 const tagAdd = (s, id) => { if (!(s.tags || []).includes(id)) s.tags = [...(s.tags || []), id]; };
 const tagDel = (s, id) => { s.tags = (s.tags || []).filter(x => x !== id); };
 /* does a shot pass the tag filter? ids = Set; all = must carry every tag */
-const passTags = (s, F) => ShotsModel.passTags(s, F);   // (js/models/shots.model.js)
 
 /* the chips shown on a shot, with a + button */
 function tagChips(P, shot, onChange) {
@@ -77,4 +75,3 @@ function tagFilterBar(P, F, onChange) {
     F.ids.size > 1 ? h('label', { class: 'row small' }, h('input', { type: 'checkbox', checked: F.all, onchange: e => { F.all = e.target.checked; onChange(); } }), 'match all') : null,
     F.ids.size ? h('button', { class: 'btn sm ghost', onclick: () => { F.ids.clear(); onChange(); } }, 'Clear') : null, h('span', { class: 'grow' }), h('button', { class: 'btn sm ghost', onclick: () => openTagManager(P, onChange) }, 'Manage tags'));
 }
-const shotTagNames = (P, s) => ShotsModel.tagNames(P, s);

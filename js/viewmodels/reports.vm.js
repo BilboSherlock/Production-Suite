@@ -18,23 +18,23 @@ class ReportsVM extends ViewModel {
     this._terms = opts.terms || (() => TERM);
     this._fx = Object.assign({
       castOf: s => sceneCast(P(), s),
-      locOf: s => locName(P(), s),
+      locOf: s => LocationsModel.placeOf(P(), s),
       norm: n => normChar(n),
-      charsIn: (x, sid) => itemCharsIn(x, sid),
+      charsIn: (x, sid) => ItemsModel.charsIn(x, sid),
       itemLabel: (x, sid) => itemLabel(x, sid),
-      itemById: id => itemById(P(), id),
+      itemById: id => BreakdownModel.byId(P(), id),
       whoOf: t => whoOf(t),
       conflicts: d => dayConflicts(P(), d, sc()),
       elementRows: () => elementRows(P(), sc()),
       shotTags: () => shotTagList(P()),
       allShots: () => allShotsOf(P()),
       shotLabel: s => P().photo.shots.includes(s) ? photoShotLabel(P(), s, sc()) : shotLabel(P(), s, sc()),
-      singular: n => singularKey(n),
+      singular: n => BreakdownModel.key(n),
       charNames: () => allCharNames(P()),
       words: t => stripRich(t).trim().split(/\s+/).filter(Boolean).length,
       fmtEighths: n => fmtEighths(n),
       fmtDateShort: d => fmtDateShort(d),
-      shotStatuses: typeof SHOT_STATUS !== 'undefined' ? SHOT_STATUS : [],
+      shotStatuses: PhotoShotsModel.STATUS,
     }, opts.fx || {});
     this._sc = null; this._rep = null;
     if (!this._ui.repTab) this._ui.repTab = 'dood';

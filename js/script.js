@@ -361,7 +361,7 @@ Views.script = function (root) {
       h(multi ? 'textarea' : 'input', { class: 'inp', value: vm.meta(k), rows: 3, oninput: e => { vm.setMeta(k, e.target.value); if (k === 'title') { const t = $('.ptitle'); if (t) t.value = e.target.value; } } }));
     const F = vm.titleFields(), logline = F.pop();
     modal({ title: 'Title page', body: h('div', {}, ...F.map(f),
-      ...(mode === 'screenplay' ? [h('label', { class: 'row', style: { margin: '2px 0 14px' } }, h('input', { type: 'checkbox', checked: !!vm.settings.multicam, onchange: e => vm.setMulticam(e.target.checked) }), h('span', {}, h('b', {}, 'Sitcom (multi-camera) format'), h('span', { class: 'muted small', style: { display: 'block' } }, 'Double-spaced dialogue, ALL-CAPS action, “SCENE A” lettering and underlined headings.')))] : []),
+      ...(mode === 'screenplay' ? [h('label', { class: 'row', style: { margin: '2px 0 14px' } }, h('input', { type: 'checkbox', checked: !!vm.settings.multicam, onchange: e => vm.setMulticam(e.target.checked) }), h('span', {}, h('b', {}, 'Sitcom (multi-camera) format'), h('span', { class: 'muted small', style: { display: 'block' } }, 'Double-spaced dialogue, ALL-ScriptModel.CAPS action, “SCENE A” lettering and underlined headings.')))] : []),
       f(logline)), buttons: [{ label: 'Done', primary: true }] });
   }
   async function toggleLock() {

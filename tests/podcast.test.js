@@ -1,5 +1,5 @@
 'use strict';
-/* Podcast planner: formats, rundown, guests, sponsors, cameras, gear, chapters and notes; and
+/* Podcast planner: formats, rundown, guests, sponsors, cameras, chapters and notes; and
    the recorder for freeflow and filmed shows */
 
 const pcSeg = (id, title, dur, extra = {}) => PodcastModel.segment(Object.assign({ id, title, dur }, extra));
@@ -59,20 +59,6 @@ test('podcast plan: cameras and the camera plan', () => {
   pd.rundown = [pcSeg('a', 'Intro', 3, { gfx: 'Lower third: host\nTitle card' })];
   const t = PodcastModel.cameraText(P, pd).split('\n');
   eq([t[2], t[4], t.includes('SET'), t.slice(-2)], ['Frame: 16:9 · 4K · 25p · social clips 9:16', 'Cam A — Wide / master · card ~90 min\n   Locked off'.split('\n')[0], true, ['• [Intro] Lower third: host', '• [Intro] Title card']]);
-});
-test('podcast plan: gear — cost, stats, filter, kits, budget, rentals', () => {
-  const P = pcProject(), pd = P.podcast;
-  const a = PodcastModel.addGear(pd, 'Microphones'); Object.assign(a, { name: 'SM7B', qty: 2, rate: 10, days: '', status: 'In Studio' });
-  const b = PodcastModel.addGear(pd, 'Cameras & Video (Vodcast)'); Object.assign(b, { name: 'FX30', qty: 1, rate: 50, days: 2, source: 'Apex' });
-  eq([PodcastModel.gearCost(a, 3), PodcastModel.gearCost(b, 3), PodcastModel.gearStats(pd, 3)], [60, 100, { count: 2, ready: 1, total: 160 }]);
-  eq([PodcastModel.filterGear(pd.gear, 'fx').length, PodcastModel.filterGear(pd.gear, '', 'In Studio')[0].name], [1, 'SM7B']);
-  eq(PodcastModel.duplicateGear(pd, a.id).name, 'SM7B'); eq(pd.gear[1].name, 'SM7B'); PodcastModel.removeGear(pd, pd.gear[1].id);
-  eq(PodcastModel.syncBudget(P, pd, { Microphones: 'Sound' }, 3), 2);
-  eq(P.budget.map(l => [l.cat, l.desc, l.qty, l.rate]), [['Sound', 'SM7B', 6, 10], ['Audio Engineering', 'FX30 (Apex)', 2, 50]]);
-  PodcastModel.syncBudget(P, pd, {}, 3); eq(P.budget.length, 2, 'kept in step, not duplicated');
-  eq(PodcastModel.rentals(pd, 3).map(r => [r.source, r.items.length, r.total]), [['Apex', 1, 100]]);
-  eq(PodcastModel.packRows(pd, ['Microphones'])[1], ['☐', 'Microphones', 'SM7B', 2, 'Owned', 'In Studio']);
-  eq([PodcastModel.videoKit().length > 5, PodcastModel.gearCsv(pd, 3)[2][6]], [true, 100]);
 });
 test('podcast plan: chapters from the plan and from the recording', () => {
   const pd = PodcastModel.blank(); pd.rundown = [pcSeg('a', 'Intro', 2), pcSeg('b', 'Cut me', 4, { status: 'Cut' }), pcSeg('c', 'Talk', 61)];
@@ -163,14 +149,14 @@ test('podcast recorder: a new session resets the clock and markers, not the prob
 /* ---------- planner view model ---------- */
 const makePcVM = (pd = {}) => {
   const P = pcProject(pd), store = fakeStore(P), ui = {}; let markers = [];
-  const vm = new PodcastVM({ project: () => store.P, store, ui, fx: { nDays: () => 2, audioKit: () => [PodcastModel.gearItem('Microphones', { name: 'Mic' })], gearCats: () => ['Microphones', 'Cameras & Video (Vodcast)'],
-    gearStatuses: () => ['Needed', 'In Studio'], budgetCats: () => ({}), series: () => '', markers: () => markers } });
+  const vm = new PodcastVM({ project: () => store.P, store, ui, fx: {
+    series: () => '', markers: () => markers } });
   let draws = 0; vm.subscribe(() => draws++);
   return { vm, P, store, ui, draws: () => draws, setMarkers: m => { markers = m; } };
 };
 test('podcast vm: tabs follow the medium; the tab is kept on the UI', () => {
   const { vm, ui } = makePcVM();
-  eq(vm.tabs.map(t => t[0]), ['rundown', 'guests', 'sponsors', 'gear', 'notes', 'post', 'publish']);
+  eq(vm.tabs.map(t => t[0]), ['rundown', 'guests', 'sponsors', 'notes', 'post', 'publish'], 'gear lives in the Gear section');
   vm.setTab('video'); eq(vm.tab, 'rundown', 'no cameras tab for an audio show');
   vm.setMedium('video'); eq([vm.tabs[1][0], vm.cameras.length], ['video', 3], 'going filmed adds the cameras tab and three cameras');
   vm.setTab('video'); eq([vm.tab, ui.podTab], ['video', 'video']);
@@ -185,16 +171,12 @@ test('podcast vm: rundown edits — typing is quiet, structure redraws', () => {
   vm.setFormat('freeflow'); eq([vm.isFree, vm.target, vm.groups[0].key, vm.tabs[0][1]], [true, 43, 'Must', 'Topics & clock (6)']);
   vm.setTarget(3); eq(vm.overBooked, 0); vm.setSeg(vm.rundown[0].id, 'priority', 'Must'); eq(vm.overBooked > 0, true);
 });
-test('podcast vm: guests, sponsors, cameras, gear', () => {
+test('podcast vm: guests, sponsors and cameras', () => {
   const { vm, P } = makePcVM({ medium: 'video' });
   const g = vm.addGuest(); vm.setGuest(g.id, 'onCamera', 'Blue shirt'); eq(P.podcast.guests[0].onCamera, 'Blue shirt');
   const s = vm.addSponsor(); vm.setSponsor(s.id, 'recorded', true); eq(P.podcast.sponsors[0].recorded, true);
   vm.removeGuest(g.id); vm.removeSponsor(s.id); eq([vm.guests.length, vm.sponsors.length], [0, 0]);
   const c = vm.addCamera(); vm.setCamera(c.id, 'who', 'Sam'); vm.setVideo('lighting', 'Key left'); eq([vm.cameras[0].who, vm.video.lighting], ['Sam', 'Key left']);
-  eq([vm.addKit('audio'), vm.addKit('video') > 5, vm.gearGroups.map(x => x.cat)], [1, true, ['Microphones', 'Cameras & Video (Vodcast)']]);
-  vm.setGearFilter({ q: 'mic' }); eq(vm.gearGroups.map(x => x.items.length), [1]);
-  eq(vm.toBudget(), 0, 'nothing with a day rate');
-  vm.setGear(vm.gear[0].id, 'rate', '15'); eq([vm.toBudget(), P.budget[0].qty, vm.gearCost(vm.gear[0])], [1, 2, 30]);
 });
 test('podcast vm: chapters and clips come from the saved recording when there is one', () => {
   const { vm, setMarkers } = makePcVM();

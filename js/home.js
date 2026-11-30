@@ -81,7 +81,7 @@ function renderHome() {
 function newProjectModal(vm = new HomeVM()) {
   const title = h('input', { class: 'inp', placeholder: 'Untitled project' });
   const radio = (v, t, d, on) => h('label', {}, h('input', { type: 'radio', name: 'mode', value: v, checked: on }), h('b', {}, t), h('span', { class: 'small muted' }, d));
-  const regSel = h('select', { class: 'inp' }, Object.entries(REGIONS).map(([k, r]) => h('option', { value: k, selected: k === vm.defaultRegion }, `${r.short} — ${r.label} standards`)));
+  const regSel = h('select', { class: 'inp' }, Object.entries(RegionModel.REGIONS).map(([k, r]) => h('option', { value: k, selected: k === vm.defaultRegion }, `${r.short} — ${r.label} standards`)));
   const box = h('div', {}, h('div', { class: 'field' }, h('label', { class: 'lbl' }, 'Title'), title), h('div', { class: 'field' }, h('label', { class: 'lbl' }, 'Industry standards'), regSel),
     h('label', { class: 'lbl' }, 'Format'), h('div', { class: 'typepick' },
       radio('screenplay', 'Screenplay', 'Film & TV. Scene headings, action, dialogue, transitions, shots.', true),

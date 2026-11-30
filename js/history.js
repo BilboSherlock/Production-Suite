@@ -19,7 +19,7 @@ const Hist = {
   /* a show (js/models/show.model.js) is taken as its outline plus the OPEN episode's sections — so a step
      never copies every episode, and switching episodes starts a fresh history (see selectEpisode) */
   keys(P) { return P.show ? [...Object.keys(P), ...ShowModel.EP_KEYS] : Object.keys(P); },
-  get(P, k) { return k === 'show' ? ShowModel.outline(P.show) : P[k]; },
+  get(P, k) { return k === 'show' && P.show ? ShowModel.outline(P.show) : P[k]; },
   take(P, prev) {
     const step = { parts: {}, sigs: {}, changed: !prev };
     for (const k of Hist.keys(P)) {
@@ -84,13 +84,6 @@ function sceneDataCount(P, id) {
   return P.tags.filter(t => t.sceneId === id).length + P.shots.filter(t => t.sceneId === id).length + P.boards.filter(t => t.sceneId === id).length
     + P.days.filter(d => d.sceneIds.includes(id)).length + P.props.concat(P.wardrobe).filter(x => x.sceneIds.includes(id)).length;
 }
-
-/* ---------- revisions ---------- */
-const { REV_COLORS, currentRev, revColor } = ScriptModel;
-
-/* ---------- locked scene numbers ---------- */
-const lockSceneNumbers = P => ScriptModel.lockNumbers(P), unlockSceneNumbers = P => ScriptModel.unlockNumbers(P);
-const assignNewSceneNumbers = P => ScriptModel.assignNumbers(P), nextLetters = s => ScriptModel.nextLetters(s);
 
 /* ---------- moving a scene (used by script navigator and corkboard) ---------- */
 function moveSceneBlocks(P, srcId, tgtId, after) {

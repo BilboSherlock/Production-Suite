@@ -13,7 +13,7 @@ class PitchVM extends ViewModel {
   }
   /** what the one-click deck is built from, gathered from across the app */
   static facts(P) {
-    const sc = getScenes(P), m = P.meta || {}, total = finCalc(P).total;
+    const sc = getScenes(P), m = P.meta || {}, total = BudgetModel.calc(P).total;
     return { title: P.title, credit: m.credit, author: m.author, logline: m.logline, contact: m.contact, synopses: sc.map(s => [s.num, s.synopsis]),
       roles: (P.casting || {}).roles || [], characters: [...allCharacters(P)], crew: (P.people || []).filter(p => p.type === 'crew'),
       budget: total ? money(total) : '', days: (P.days || []).length, pages: scriptStats(P).pages, scenes: sc.length };

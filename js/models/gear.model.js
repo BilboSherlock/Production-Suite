@@ -4,10 +4,10 @@
    A kit list lives on a holder object: P.photo.gear for a photo shoot,
    P.podcast.gear for a podcast. Items: { id, cat, name, qty, source,
    rate, days, pickup, ret, status, notes }. Each kind of production has
-   its own categories, statuses, budget mapping and starter kit (KINDS).
-   The Podcast suite's gear tab uses these same rules (PodcastModel's
-   gear functions call this file). Pure functions: no DOM, no Store, no
-   UI state. See js/mvvm.js.
+   its own categories, statuses, budget mapping and starter kits (KINDS).
+   The Gear section (js/gear.js, GearVM) is the one place gear is
+   edited, for photo shoots and podcasts alike. Pure functions: no DOM,
+   no Store, no UI state. See js/mvvm.js.
    =================================================================== */
 
 const GearModel = (() => {
@@ -30,6 +30,13 @@ const GearModel = (() => {
       starter: [['Microphones', 'Dynamic Broadcast Vocal Mic (e.g. Shure SM7B / PodMic)', 2], ['Microphones', 'Condenser Studio Mic (e.g. Rode NT1)', 1], ['Audio Interfaces & Mixers', 'Podcast Audio Production Studio / Mixer', 1], ['Recorders & Preamps', '32-bit Float Field Recorder (Backup)', 1],
         ['Headphones & Monitoring', 'Closed-back Studio Monitor Headphones', 2], ['Stands, Arms & Shockmounts', 'Adjustable Studio Boom Arm', 2], ['Stands, Arms & Shockmounts', 'Shock Mount & Dual Pop Filter', 2], ['Cables, Adapters & Power', 'Balanced Studio XLR Cables (10ft)', 4],
         ['Cables, Adapters & Power', 'Headphone Extension Cables', 2], ['Acoustic Treatment & Shields', 'Reflection Filter / Sound Shield', 2], ['Storage & Media', 'High-speed SD Card (128GB)', 2], ['Storage & Media', 'External Backup SSD (1TB)', 1]],
+      /** for a filmed (video) podcast */
+      videoKit: [['Cameras & Video (Vodcast)', 'Camera body — Cam A wide (e.g. mirrorless with clean HDMI)', 1], ['Cameras & Video (Vodcast)', 'Camera body — Cam B / C singles', 2],
+        ['Cameras & Video (Vodcast)', 'Standard zoom lens (24-70mm f/2.8 or similar)', 3], ['Cameras & Video (Vodcast)', 'Tripods with fluid heads', 3],
+        ['Cameras & Video (Vodcast)', 'Key + fill LED panels with softboxes', 2], ['Cameras & Video (Vodcast)', 'Back / hair light', 1],
+        ['Cameras & Video (Vodcast)', 'Multi-camera switcher / ISO recorder', 1], ['Cameras & Video (Vodcast)', 'Field monitor', 1],
+        ['Cables, Adapters & Power', 'HDMI / SDI cables (long runs)', 4], ['Cables, Adapters & Power', 'Dummy batteries / mains power for cameras', 3],
+        ['Storage & Media', 'Fast camera cards (V90 SD / CFexpress, 256GB)', 4], ['Other / Field Kit', 'Clapper slate for sync', 1]],
       title: 'Studio Gear & Mics', sub: 'Microphones, audio interfaces, recorders, headphones, boom arms and field kits — with rental costs and pack list.',
       search: 'Search mics & gear…', starterLabel: 'Add audio studio kit', packTitle: 'Audio Pack List', empty: 'Add microphones and studio kit, or start from a broadcast package.',
     },
@@ -41,6 +48,8 @@ const GearModel = (() => {
 
   const item = (cat, o = {}) => Object.assign({ id: newId(), cat, name: '', qty: 1, source: 'Owned', rate: '', days: '', pickup: '', ret: '', status: 'Needed', notes: '' }, o);
   const starter = mode => kind(mode).starter.map(([cat, name, qty]) => item(cat, { name, qty }));
+  /** the camera & lighting kit for a filmed podcast ([] for kinds without one) */
+  const videoKit = mode => (kind(mode).videoKit || []).map(([cat, name, qty]) => item(cat, { name, qty }));
   const list = H => (H && H.gear) || [];
 
   /* ---------- cost ---------- */
@@ -84,5 +93,5 @@ const GearModel = (() => {
   }
   const csv = (H, nDays) => [['Category', 'Item', 'Qty', 'Source', 'Rate/day', 'Days', 'Total', 'Pick-up', 'Return', 'Status', 'Notes'], ...list(H).map(g => [g.cat, g.name, g.qty, g.source, g.rate, days(g, nDays), cost(g, nDays), g.pickup, g.ret, g.status, g.notes])];
 
-  return { KINDS, READY, FIELDS, kind, item, starter, list, days, cost, stats, sources, filter, groups, find, add, update, duplicate, remove, addKit, syncBudget, packRows, rentals, csv };
+  return { KINDS, READY, FIELDS, kind, item, starter, videoKit, list, days, cost, stats, sources, filter, groups, find, add, update, duplicate, remove, addKit, syncBudget, packRows, rentals, csv };
 })();

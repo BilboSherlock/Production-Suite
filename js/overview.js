@@ -4,7 +4,6 @@
    attention. Rules: js/models/overview.model.js; the facts it is built
    from: js/viewmodels/overview.vm.js.
    =================================================================== */
-const DONE_ITEM = ItemsModel.DONE;
 
 Views.overview = function (root) {
   const vm = new OverviewVM(), page = h('div', { class: 'page', style: { maxWidth: '1200px' } });

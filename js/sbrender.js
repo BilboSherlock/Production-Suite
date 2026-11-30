@@ -33,7 +33,6 @@ const SBR = (() => {
   const pointInQuad = (q, x, y) => { let neg = false, pos = false; for (let i = 0; i < 4; i++) { const p = q[i], n = q[(i + 1) % 4], cr = (n[0] - p[0]) * (y - p[1]) - (n[1] - p[1]) * (x - p[0]); if (cr < 0) neg = true; if (cr > 0) pos = true; } return !(neg && pos); };
   /* the part of a quad covering [u0,u1]x[v0,v1] of itself */
   const subQuad = (q, u0, v0, u1, v1) => { const H = homography(q); return [H.fwd(u0, v0), H.fwd(u1, v0), H.fwd(u1, v1), H.fwd(u0, v1)]; };
-  const affineApply = (q, f) => q.map(p => f(p[0], p[1]));
   const scaleAbout = (q, cx, cy, sx, sy = sx) => q.map(p => [cx + (p[0] - cx) * sx, cy + (p[1] - cy) * sy]);
   const rotateAbout = (q, cx, cy, ang) => { const c = Math.cos(ang), s = Math.sin(ang); return q.map(p => { const x = p[0] - cx, y = p[1] - cy; return [cx + x * c - y * s, cy + x * s + y * c]; }); };
   const translate = (q, dx, dy) => q.map(p => [p[0] + dx, p[1] + dy]);

@@ -5,7 +5,6 @@
    js/viewmodels/shots.vm.js. Shot tags: js/tags.js.
    =================================================================== */
 /* older global names, used by storyboards, takes, the lined script, reports, live desk and samples */
-const SHOT_OPTS = ShotsModel.OPTS;
 const newShot = (sceneId, o) => ShotsModel.newShot(sceneId, o);
 const shotLabel = (P, s, scenes) => ShotsModel.label(P, s, scenes || getScenes(P));
 

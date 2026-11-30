@@ -7,7 +7,6 @@
    js/viewmodels/lined.vm.js. The pages are drawn once; each redraw
    only updates the coverage marks in the margins.
    =================================================================== */
-const LINE_W = LinedModel.LINE_W;   // kept for older callers
 
 /* the text of page k (drawn the same on screen and in print) */
 function linedPageText(P, M, k) {
