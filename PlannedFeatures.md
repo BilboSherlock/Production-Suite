@@ -1,5 +1,8 @@
 ## Mobile Compatibility
 Installable App
+MVVM architecture
+Android Studio
+
 
 ## Inventory
 Similar to contacts as a universal, we should also have owned assets like gear, music, artwork.etc
@@ -34,3 +37,14 @@ Character Realtionship charts
 
 ## Fade In Features:
 Beat Board
+
+
+## Mic and Footage Monitor
+A small script monitoring mic levels/activity to confirm levels and current status (recording, cut out, errors) and the same for filming status, to then relat that to the app to notify of errors in the recording live (and logging them)
+
+## TV Mode Casting
+A simple script to cast the TV mode to a movitor, msmart TV, or custom Arduino/RasperbyPi script
+
+## Tablet Breakdown compatiblitly
+
+## 

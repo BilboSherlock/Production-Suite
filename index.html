@@ -16,13 +16,16 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/fit.css">
+<link rel="stylesheet" href="css/design.css">
 <script>
-  // apply theme before first paint to avoid a flash
+  // apply theme and accent before first paint to avoid a flash
   try { var t = localStorage.getItem('sb-theme'); if (t && t !== 'auto') document.documentElement.dataset.theme = t; } catch (e) {}
+  try { var ac = localStorage.getItem('sb-accent'); if (ac && ac !== 'indigo') document.documentElement.dataset.accent = ac; } catch (e) {}
   // the Android status bar / title bar matches the app's surface colour
-  try { var dk = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; document.getElementById('themeColor').content = dk ? '#171b22' : '#ffffff'; } catch (e) {}
+  try { var dk = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; document.getElementById('themeColor').content = dk ? '#15171b' : '#ffffff'; } catch (e) {}
+  // the side menu as it was left: icons only ('mini') or always with names ('wide')
+  try { var rl = localStorage.getItem('sb-rail'); if (rl === 'wide' || rl === 'mini') document.documentElement.dataset.rail = rl; } catch (e) {}
   // touch devices (tablets) get bigger targets from the very first paint
-  try { if (localStorage.getItem('sb-rail') === 'wide') document.documentElement.dataset.rail = 'wide'; } catch (e) {}
   try { var tm = localStorage.getItem('sb-touch') || 'auto'; if (tm === 'on' || (tm === 'auto' && matchMedia('(pointer: coarse)').matches)) document.documentElement.dataset.touch = '1'; } catch (e) {}
 </script>
 </head>

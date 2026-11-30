@@ -145,6 +145,11 @@ const ICONS = {
   chev: 'M6 9l6 6 6-6',
   clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z|M12 6v6l4 2',
   flag: 'M4 22V4|M4 4h13l-2 4 2 4H4',
+  updown: 'M7 15l5 5 5-5|M7 9l5-5 5 5',
+  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z|M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  command: 'M18 3a3 3 0 0 0-3 3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 0 0 0-6z',
+  collapse: 'M3 3h18v18H3z|M9 3v18|M16 15l-3-3 3-3',
+  expand: 'M3 3h18v18H3z|M9 3v18|M14 9l3 3-3 3',
   link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7|M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
 };
 function icon(name, size = 18) {
@@ -157,7 +162,7 @@ const ibtn = (name, title, onclick, cls = '') => h('button', { class: 'icon-btn 
 
 /* ---------- toast / modal / menu ---------- */
 function toast(msg, err) {
-  const t = h('div', { class: 'toast' + (err ? ' err' : '') }, msg);
+  const t = h('div', { class: 'toast' + (err ? ' err' : ''), role: err ? 'alert' : 'status' }, icon(err ? 'alert' : 'check', 15), h('span', {}, msg));
   $('#toasts').append(t);
   setTimeout(() => t.remove(), err ? 4200 : 2200);
 }
@@ -211,7 +216,7 @@ function _menuOut(e) { if (_menu && !_menu.contains(e.target)) closeMenu(); }
 function menu(anchor, items) {
   closeMenu();
   const m = h('div', { class: 'menu' }, items.map(it => it.sep ? h('div', { class: 'msep' }) : it.head ? h('div', { class: 'mh' }, it.head) :
-    h('button', { onclick: () => { closeMenu(); it.onClick && it.onClick(); } }, it.icon ? icon(it.icon, 16) : null, it.label)));
+    h('button', { class: (it.danger ? 'danger' : '') + (it.on ? ' on' : ''), onclick: () => { closeMenu(); it.onClick && it.onClick(); } }, it.icon ? icon(it.icon, 16) : null, h('span', { class: 'ml' }, it.label), it.hint ? h('span', { class: 'mhint' }, it.hint) : null)));
   document.body.append(m);
   const r = anchor.getBoundingClientRect();
   let x = r.left, y = r.bottom + 4;

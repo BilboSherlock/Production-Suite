@@ -5,39 +5,76 @@
    js/viewmodels/home.vm.js. (The sample projects are built in js/app.js.)
    =================================================================== */
 
+/* the home screen's filter, format and sort; kept while the app is open */
+const HomeUI = { q: '', mode: '', sort: 'recent' };
+const SAMPLES = [
+  ['screenplay', 'film', 'Screenplay', 'Film & TV, with breakdown, shots and a schedule'],
+  ['stage', 'stage', 'Stage play', 'Acts, blocking diagrams and a cue sheet'],
+  ['av', 'layout', 'AV script', 'Two-column video / audio explainer'],
+  ['photo', 'camera', 'Photo shoot', 'Brief, setups, run of show and gear'],
+  ['podcast', 'cue', 'Podcast', 'Episode rundown, guests and sponsor reads'],
+];
+
 function renderHome() {
   const app = $('#app'); app.innerHTML = ''; app.style.display = 'block'; app.style.overflow = 'auto';
   const vm = new HomeVM();
-  const projectCard = c => h('div', { class: 'card pcard ' + c.mode, 'data-key': c.id, tabindex: 0, role: 'link', 'aria-label': `Open ${c.title}`, onclick: () => location.hash = `#/p/${c.id}`, onkeydown: e => { if (e.key === 'Enter' && e.target === e.currentTarget) location.hash = `#/p/${c.id}`; } },
-    h('div', { class: 'cover' }, c.title),
-    h('div', { class: 'body' }, h('div', { class: 'row wrap' }, h('span', { class: 'pill accent' }, c.modeLabel), c.series ? h('span', { class: 'pill' }, c.series) : null, h('span', { class: 'small muted' }, c.stats)),
-      h('div', { class: 'small muted' }, c.edited),
-      h('div', { class: 'acts' }, h('button', { class: 'btn sm ghost', onclick: async e => { e.stopPropagation(); await vm.duplicate(c.id); toast('Project duplicated'); } }, icon('copy', 14), 'Duplicate'),
-        h('button', { class: 'btn sm ghost', onclick: async e => { e.stopPropagation(); if (await downloadBackup(vm.backupOf(c.id, slug))) toast('Backup downloaded'); } }, icon('download', 14), 'Backup'),
-        h('span', { class: 'grow' }), h('button', { class: 'icon-btn danger', title: 'Delete project', onclick: async e => { e.stopPropagation(); const p = vm.project(c.id); if (p && await confirmBox(`Delete “${p.title}” and everything in it? This can't be undone — consider downloading a backup first.`)) { await vm.remove(c.id); toast('Project deleted'); } } }, icon('trash', 16)))));
-  const draw = () => morph(app, [
-    !Store.persist ? h('div', { style: { background: 'var(--warn)', color: '#000', padding: '8px 16px', fontSize: '14px' } }, 'Your browser is blocking local storage, so projects will be lost when you close this tab. Use the Backup button to save your work.') : null,
-    h('div', { class: 'home-top' }, h('span', { class: 'logo', style: { padding: 0 } }, h('span', { class: 'mark' }, icon('film', 18)), 'StudioBindahh'), h('span', { class: 'grow' }),
-      h('button', { class: 'btn sm', id: 'syncBtn', onclick: () => Sync.panel() }, icon('cloud', 15), 'Sync', h('i', { id: 'syncDot', class: 'syncdot' })),
-      h('button', { class: 'btn sm collab-btn' + (Collab.sess ? ' live' : ''), onclick: () => Collab.sess ? Collab.livePanel() : Collab.joinModal() }, icon('users', 15), Collab.sess ? 'Live session' : 'Join a session'),
-      h('a', { class: 'btn sm', href: '#/budgets' }, icon('dollar', 15), 'Budgets'),
-      h('a', { class: 'btn sm', href: '#/contacts' }, icon('users', 15), `Contacts${vm.contactCount ? ' (' + vm.contactCount + ')' : ''}`),
-      h('a', { class: 'btn sm', href: '#/inventory' }, icon('box', 15), 'Inventory'),
-      h('button', { class: 'btn sm', onclick: () => openSettings(null) }, icon('wand', 15), 'Settings'),
-      h('button', { class: 'btn sm', onclick: backupAll }, icon('download', 15), 'Back up all'),
-      h('button', { class: 'btn sm', onclick: showShortcuts }, icon('keyboard', 15), 'Shortcuts'), themeBtn()),
-    location.protocol !== 'file:' ? null : h('div', { style: { background: 'var(--accent-soft)', color: 'var(--text)', padding: '10px 26px', fontSize: '14px', borderBottom: '1px solid var(--border)' } },
-      h('b', {}, 'Heads up: '), 'you opened this from a file. Browsers keep file-based projects separate from the localhost version (Start StudioBindahh.bat). Always open it the same way — or use “Back up all” and Import to move projects between the two.'),
-    h('div', { class: 'hero' }, h('h1', {}, 'Write it. Plan it. Direct it.'),
-      h('p', {}, 'One workspace for screenplays, stage plays, AV scripts and photo shoots — from the first draft or brief through breakdown, shot lists, scheduling, call sheets, gear, releases and selects. Everything is saved privately in this browser.'),
-      h('div', { class: 'row wrap' }, h('button', { class: 'btn primary', onclick: () => newProjectModal(vm) }, icon('plus', 16), 'New project'),
-        h('button', { class: 'btn', onclick: () => importProjectModal(vm) }, icon('upload', 16), 'Import file'),
-        h('button', { class: 'btn', onclick: () => createSample('screenplay') }, icon('film', 16), 'Try a sample screenplay'),
-        h('button', { class: 'btn', onclick: () => createSample('stage') }, icon('stage', 16), 'Try a sample stage play'),
-        h('button', { class: 'btn', onclick: () => createSample('av') }, icon('layout', 16), 'Try a sample AV script'),
-        h('button', { class: 'btn', onclick: () => createSample('photo') }, icon('camera', 16), 'Try a sample photo shoot'),
-        h('button', { class: 'btn', onclick: () => createSample('podcast') }, icon('cue', 16), 'Try a sample podcast'))),
-    h('div', { class: 'projects' }, h('button', { class: 'card pcard newcard', onclick: () => newProjectModal(vm) }, h('span', {}, icon('plus', 30)), h('span', {}, 'New project')), ...vm.cards.map(projectCard))]);
+  const open = id => { location.hash = `#/p/${id}`; };
+  const cardMenu = (e, c) => { e.stopPropagation(); menu(e.currentTarget, [
+    { label: 'Open', icon: 'right', onClick: () => open(c.id) },
+    { label: 'Duplicate', icon: 'copy', onClick: async () => { await vm.duplicate(c.id); toast('Project duplicated'); } },
+    { label: 'Download backup', icon: 'download', onClick: async () => { if (await downloadBackup(vm.backupOf(c.id, slug))) toast('Backup downloaded'); } },
+    { sep: true },
+    { label: 'Delete…', icon: 'trash', danger: true, onClick: async () => { const p = vm.project(c.id); if (p && await confirmBox(`Delete “${p.title}” and everything in it? This can't be undone — consider downloading a backup first.`)) { await vm.remove(c.id); toast('Project deleted'); } } }]); };
+  const projectCard = c => h('div', { class: 'card pcard ' + c.mode, 'data-key': c.id, tabindex: 0, role: 'link', 'aria-label': `Open ${c.title}`, onclick: () => open(c.id), onkeydown: e => { if (e.key === 'Enter' && e.target === e.currentTarget) open(c.id); } },
+    h('div', { class: 'cover' }, h('span', { class: 'cv-ic' }, icon(MODE_ICON[c.mode] || 'film', 18)), h('span', { class: 'cv-t' }, c.title)),
+    h('div', { class: 'body' },
+      h('div', { class: 'row pc-meta' }, h('span', { class: 'pill fmt' }, c.modeLabel), c.series ? h('span', { class: 'pill' }, c.series) : null, h('span', { class: 'grow' }),
+        h('button', { class: 'icon-btn', title: 'Project actions', 'aria-label': `Actions for ${c.title}`, onclick: e => cardMenu(e, c) }, icon('more', 16))),
+      h('div', { class: 'small pc-stats' }, c.stats),
+      h('div', { class: 'small muted pc-ed' }, icon('clock', 13), c.edited)));
+  const draw = () => {
+    const all = vm.cards, ql = HomeUI.q.toLowerCase().trim(), modes = [...new Set(all.map(c => c.mode))];
+    if (HomeUI.mode && !modes.includes(HomeUI.mode)) HomeUI.mode = '';
+    let cards = all.filter(c => (!HomeUI.mode || c.mode === HomeUI.mode) && (!ql || (c.title + ' ' + (c.series || '') + ' ' + c.edited).toLowerCase().includes(ql)));
+    if (HomeUI.sort === 'az') cards = [...cards].sort((a, b) => a.title.localeCompare(b.title));
+    const hr = new Date().getHours(), hello = hr < 5 ? 'Working late' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+    const navLink = (href, ic, label, on) => h('a', { class: 'hn' + (on ? ' on' : ''), href }, icon(ic, 16), h('span', {}, label));
+    morph(app, [
+      !Store.persist ? h('div', { class: 'banner warn' }, icon('alert', 16), 'Your browser is blocking local storage, so projects will be lost when you close this tab. Use the Backup button to save your work.') : null,
+      h('header', { class: 'home-top' },
+        h('span', { class: 'logo' }, h('span', { class: 'mark' }, icon('film', 17)), h('span', {}, 'StudioBindahh')),
+        h('nav', { class: 'home-nav', 'aria-label': 'Workspace' }, navLink('#/', 'grid', 'Projects', true), navLink('#/budgets', 'dollar', 'Budgets'),
+          navLink('#/contacts', 'users', `Contacts${vm.contactCount ? ' · ' + vm.contactCount : ''}`), navLink('#/inventory', 'box', 'Inventory')),
+        h('span', { class: 'grow' }), cmdTrigger(),
+        h('button', { class: 'icon-btn', id: 'syncBtn', title: 'Sync', 'aria-label': 'Sync', onclick: () => Sync.panel() }, icon('cloud'), h('i', { id: 'syncDot', class: 'syncdot' })),
+        h('button', { class: 'btn sm collab-btn' + (Collab.sess ? ' live' : ''), onclick: () => Collab.sess ? Collab.livePanel() : Collab.joinModal() }, icon('users', 15), Collab.sess ? 'Live session' : 'Join a session'),
+        h('button', { class: 'icon-btn', title: 'Settings', 'aria-label': 'Settings', onclick: e => menu(e.currentTarget, [
+          { label: 'Customize sections…', icon: 'wand', onClick: () => openSettings(null) },
+          { label: 'Appearance…', icon: 'palette', onClick: showAppearance },
+          { label: 'Keyboard shortcuts', icon: 'keyboard', hint: '?', onClick: showShortcuts },
+          { sep: true },
+          { label: 'Back up all projects', icon: 'download', onClick: backupAll }]) }, icon('gear')),
+        themeBtn()),
+      location.protocol !== 'file:' ? null : h('div', { class: 'banner' }, icon('alert', 16), h('span', {}, h('b', {}, 'Heads up: '), 'you opened this from a file. Browsers keep file-based projects separate from the localhost version (Start StudioBindahh.bat). Always open it the same way — or use “Back up all” and Import to move projects between the two.')),
+      h('div', { class: 'home-body' },
+        h('section', { class: 'hero' },
+          h('div', { class: 'hero-t' }, h('span', { class: 'eyebrow' }, all.length ? `${hello} · ${HomeModel.plural(all.length, 'project')}` : hello),
+            h('h1', {}, 'Write it. Plan it. Direct it.'),
+            h('p', {}, 'One workspace for screenplays, stage plays, AV scripts, podcasts and photo shoots — from the first draft through breakdown, scheduling, call sheets and the shoot itself. Saved privately on this device.')),
+          h('div', { class: 'hero-a' }, h('button', { class: 'btn primary lg', onclick: () => newProjectModal(vm) }, icon('plus', 17), 'New project'),
+            h('button', { class: 'btn lg', onclick: () => importProjectModal(vm) }, icon('upload', 17), 'Import a file'))),
+        all.length ? h('section', { class: 'home-sec' },
+          h('div', { class: 'sec-h' }, h('h2', {}, 'Projects'),
+            h('div', { class: 'home-filter' }, icon('search', 15), h('input', { class: 'inp', type: 'search', placeholder: 'Filter projects', 'aria-label': 'Filter projects', value: HomeUI.q, oninput: e => { HomeUI.q = e.target.value; draw(); } })),
+            modes.length > 1 ? h('div', { class: 'seg fmt-seg', role: 'group', 'aria-label': 'Format' }, [['', 'All'], ...modes.map(m => [m, HomeModel.modeLabel(m)])].map(([k, l]) => h('button', { class: HomeUI.mode === k ? 'on' : '', onclick: () => { HomeUI.mode = k; draw(); } }, l))) : null,
+            h('span', { class: 'grow' }),
+            h('div', { class: 'seg', role: 'group', 'aria-label': 'Sort' }, [['recent', 'Recent'], ['az', 'A–Z']].map(([k, l]) => h('button', { class: HomeUI.sort === k ? 'on' : '', onclick: () => { HomeUI.sort = k; draw(); } }, l)))),
+          h('div', { class: 'projects' }, cards.length ? null : h('div', { class: 'empty', style: { gridColumn: '1 / -1' } }, h('h3', {}, 'No projects match'), h('p', {}, 'Clear the filter to see every project.')),
+            ...cards.map(projectCard), !ql && !HomeUI.mode ? h('button', { class: 'card pcard newcard', onclick: () => newProjectModal(vm) }, icon('plus', 22), h('span', {}, 'New project')) : null)) : null,
+        h('section', { class: 'home-sec' },
+          h('div', { class: 'sec-h' }, h('h2', {}, all.length ? 'Start from a sample' : 'Explore with a sample project'), h('span', { class: 'small muted' }, 'Fully filled in, so every section has something to try.')),
+          h('div', { class: 'samples' }, SAMPLES.map(([m, ic, t, d]) => h('button', { class: 'sample ' + m, onclick: () => createSample(m) }, h('span', { class: 'sm-ic' }, icon(ic, 18)), h('span', { class: 'sm-t' }, h('b', {}, t), h('span', { class: 'small muted' }, d)))))))]);
+  };
   Router.cleanup = bindView(vm, () => { draw(); if (window.Sync && Sync.paint) Sync.paint(); });
 }
 
