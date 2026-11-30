@@ -18,7 +18,7 @@ class ShowVM extends ViewModel {
       remember: (pid, id) => { try { localStorage.setItem('sb-ep:' + pid, id); } catch (e) { } }, projects: () => Store.projects,
       dirty: list => Store.touchEpisodes(list),
     }, opts.fx || {});
-    this.uiState('show', { tab: 'board', q: '', season: 0, kind: '', month: '', gq: '', gstatus: '', iq: '', istatus: 'Open' });
+    this.uiState('show', { tab: 'board', q: '', season: 0, kind: '', month: '', gq: '', gstatus: '', iq: '', istatus: 'Open', qq: '', qtag: '' });
   }
   /** screen state, read live: another ShowVM (the header's switcher) may have replaced the object */
   get f() { return this._ui.show; }
@@ -134,6 +134,20 @@ class ShowVM extends ViewModel {
   saveTemplate(name, eid) { const e = eid ? this.episode(eid) : this.cur; return this.commit(P => ShowBook.saveTemplate(P.show, e, name, this._fx.now())); }
   setTemplate(id, k, v) { return this.commit(P => ShowBook.setTemplate(P.show, id, k, v), { quiet: true }); }
   removeTemplate(id) { return this.commit(P => ShowBook.removeTemplate(P.show, id)); }
+  /** question bank */
+  questionList(f = {}) { return ShowBook.questions(this.S, f); }
+  get questionTags() { return ShowBook.questionTags(this.S); }
+  addQuestion(text, tags) { return this.commit(P => ShowBook.addQuestion(P.show, text, tags)); }
+  bankQuestions(text, tags) { return this.commit(P => ShowBook.bankQuestions(P.show, text, tags)); }
+  setQuestion(id, k, v) { return this.commit(P => ShowBook.setQuestion(P.show, id, k, v), { quiet: true }); }
+  removeQuestion(id) { return this.commit(P => ShowBook.removeQuestion(P.show, id)); }
+  /** a bank question onto a guest of the open episode */
+  askHere(id, guestId) { return this.commit(P => ShowBook.ask(P.show, id, ShowModel.cur(P).data.podcast.guests.find(g => g.id === guestId))); }
+  /** an episode's publish checklist → { done, total } (js/models/podpost.model.js) */
+  publishOf(e) {
+    const d = { podcast: e.data.podcast, live: e.data.live }, pd = PodPost.ensure(Object.assign({}, PodcastModel.read(d)));
+    return PodPost.progress(pd, { title: e.title, release: e.release, chapters: PodPost.chapters(pd, PodLiveModel.read(d).markers).list });
+  }
   /* the open episode, from its own tabs */
   bookHere(id) { return this.book(id, this.cur.id); }
   adoptGuest(egId) { return this.commit(P => ShowBook.adopt(P.show, ShowModel.cur(P), egId, this._fx.now())); }

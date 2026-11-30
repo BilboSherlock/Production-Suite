@@ -197,7 +197,8 @@ Views.episodes = function (root) {
         h('div', { class: 'row', style: { gap: '6px' } }, h('b', { class: 'small' }, vm.code(e)), e === vm.cur ? h('span', { class: 'pill accent' }, 'open') : null, h('span', { class: 'grow' }),
           ibtn('left', 'Back a stage', () => vm.step(e.id, -1)), ibtn('right', 'On to the next stage', () => vm.step(e.id, 1))),
         h('div', { class: 'ep-card-t' }, e.title || h('span', { class: 'muted' }, 'Untitled')),
-        h('div', { class: 'small muted' }, [e.release ? 'Out ' + e.release : e.recorded ? 'Recording ' + e.recorded : '', `${L.people} on mic`].filter(Boolean).join(' · '))); }))));
+        h('div', { class: 'small muted' }, [e.release ? 'Out ' + e.release : e.recorded ? 'Recording ' + e.recorded : '', `${L.people} on mic`].filter(Boolean).join(' · ')),
+        ['Recorded', 'Editing', 'Scheduled'].includes(status) ? (pr => h('div', { class: 'ep-pub', title: `Publish checklist: ${pr.done} of ${pr.total} done` }, h('i', { style: { width: (pr.total ? pr.done / pr.total * 100 : 0) + '%' } }), h('span', {}, `${pr.done}/${pr.total}`)))(vm.publishOf(e)) : null); }))));
   }
   function listTab() {
     const R = vm.rows;
@@ -320,7 +321,24 @@ Views.episodes = function (root) {
         h('td', { style: { width: '90px' } }, h('input', { class: 'cell', type: 'number', min: 0, step: 0.5, value: s.dur, title: 'Minutes', onchange: e => vm.setSegment(s.id, 'dur', e.target.value) })),
         h('td', { style: { width: '170px' } }, h('button', { class: 'btn sm', onclick: () => { vm.insertSegment(s.id); toast(`Added to ${vm.code(cur)}’s rundown`); } }, icon('plus', 13), `Add to ${vm.code(cur)}`)),
         h('td', { style: { width: '44px' } }, ibtn('trash', 'Remove from the library', () => vm.removeSegment(s.id), 'danger'))))))
-        : h('p', { class: 'small muted', 'data-key': 'snone' }, 'No saved segments yet.')];
+        : h('p', { class: 'small muted', 'data-key': 'snone' }, 'No saved segments yet.'),
+      ...questionSection()];
+  }
+  function questionSection() {
+    const f = vm.f, Q = vm.questionList({ q: f.qq, tag: f.qtag }), tags = vm.questionTags;
+    const add = h('input', { class: 'inp', placeholder: 'Add a question…  (Enter)', onkeydown: e => { if (e.key === 'Enter' && e.target.value.trim()) { if (!vm.addQuestion(e.target.value, f.qtag)) toast('That question is in the bank already', true); else e.target.value = ''; } } });
+    return [h('h3', { 'data-key': 'qh', style: { margin: '26px 0 8px' } }, `Question bank${vm.S.questions.length ? ` · ${vm.S.questions.length}` : ''}`),
+      h('p', { class: 'small muted', 'data-key': 'qp', style: { marginTop: 0 } }, 'Questions worth asking again — openers, closers, the ones that always get a story. Save a guest’s questions with “Save to bank” on their card, and add from the bank with “Question bank…”. Tag them (comma-separated) to find them by kind.'),
+      h('div', { class: 'row', 'data-key': 'qf', style: { gap: '8px', marginBottom: '8px' } },
+        h('input', { class: 'inp', style: { maxWidth: '260px' }, placeholder: 'Search questions…', value: f.qq || '', oninput: e => vm.setUi('show', { qq: e.target.value }) }),
+        tags.length ? h('select', { class: 'inp', style: { width: 'auto' }, onchange: e => vm.setUi('show', { qtag: e.target.value }) }, h('option', { value: '' }, 'All tags'), tags.map(t => h('option', { value: t, selected: t === f.qtag }, t))) : null),
+      Q.length ? h('table', { class: 'tbl', 'data-key': 'qs' }, h('tbody', {}, Q.map(q => h('tr', { 'data-key': q.id },
+        h('td', {}, h('input', { class: 'cell', value: q.text, oninput: e => vm.setQuestion(q.id, 'text', e.target.value) })),
+        h('td', { style: { width: '200px' } }, h('input', { class: 'cell', value: q.tags, placeholder: 'tags', oninput: e => vm.setQuestion(q.id, 'tags', e.target.value) })),
+        h('td', { class: 'small muted', style: { width: '80px' } }, q.uses ? `asked ${q.uses}×` : ''),
+        h('td', { style: { width: '44px' } }, ibtn('trash', 'Remove from the bank', () => vm.removeQuestion(q.id), 'danger'))))))
+        : h('p', { class: 'small muted', 'data-key': 'qnone' }, vm.S.questions.length ? 'Nothing matches.' : 'No questions saved yet.'),
+      h('div', { 'data-key': 'qadd', style: { marginTop: '8px', maxWidth: '640px' } }, add)];
   }
   function binTab() {
     const B = vm.bin;

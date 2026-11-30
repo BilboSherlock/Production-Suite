@@ -266,7 +266,7 @@ Views.rundown = function (root) {
       h('a', { class: 'btn', href: `#/p/${P.id}/script` }, icon('pen', 15), vm.isVideo ? 'Open script' : 'Open audio script'));
     const tabs = h('div', { class: 'tabs rep-tabs', style: { marginBottom: '16px' } },
       vm.tabs.map(([k, l]) => h('button', { class: k === tab ? 'on' : '', onclick: () => vm.setTab(k) }, l)));
-    const body = { rundown: rundownTab, video: videoTab, guests: guestsTab, sponsors: sponsorsTab, gear: gearTab, notes: notesTab }[tab]();
+    const body = { rundown: rundownTab, video: videoTab, guests: guestsTab, sponsors: sponsorsTab, gear: gearTab, notes: notesTab, post: postTab, publish: publishTab }[tab]();
     morph(wrap, [head, showBar(), tabs, h('div', { class: 'pod-content', 'data-key': 'tab-' + tab }, body)]);
   }
 
@@ -459,6 +459,7 @@ Views.rundown = function (root) {
           h('input', { class: 'inp', style: { width: '100px' }, value: g.pronouns || '', placeholder: 'they/them', title: 'Pronouns', oninput: set('pronouns') }),
           vm.P.show ? (g.showGuestId && vm.P.show.guests.some(x => x.id === g.showGuestId) ? h('span', { class: 'chip', title: 'On the show’s guest list' }, icon('check', 12), 'Guest list')
             : h('button', { class: 'btn sm ghost', title: 'Add to the show’s guest list, to book again and keep their history', onclick: () => { const x = new ShowVM().adoptGuest(g.id); if (!x) return toast('Give the guest a name first.', true); vm.refresh(); toast('On the guest list'); } }, icon('plus', 13), 'Guest list')) : null,
+          h('button', { class: 'btn sm' + (g.kitSent ? ' ghost' : ''), title: g.kitSent ? `Guest kit sent ${g.kitSent}` : 'The note to send a remote guest: when, the link, a sound checklist and what you’ll talk about', onclick: () => guestKitDialog(g.id) }, icon('mail', 13), g.kitSent ? 'Kit sent ✓' : 'Guest kit'),
           h('select', { class: 'inp sm', style: { width: 'auto', fontWeight: 600 }, title: `Guest ${vid ? 'appearance (audio & video)' : 'appearance'} release status`, onchange: set('release') }, opts(M.RELEASE, g.release, r => `Release: ${r}`)),
           h('button', { class: 'icon-btn danger', title: 'Delete guest', onclick: async () => { if (await confirmBox(`Remove guest ${g.name}?`)) vm.removeGuest(g.id); } }, icon('trash', 14))),
         h('div', { class: 'row wrap', style: { gap: '12px', marginBottom: '12px' } },
@@ -473,10 +474,158 @@ Views.rundown = function (root) {
         vid ? h('div', { class: 'row wrap', style: { gap: '12px', marginBottom: '12px' } },
           field('On camera — wardrobe, framing, remote camera & lighting', ta('onCamera', 2, 'Solid colours, no stripes · laptop at eye level, window in front · send a webcam / lighting checklist…'), { minWidth: '280px' })) : null,
         h('div', { class: 'row wrap', style: { gap: '14px', alignItems: 'flex-start' } },
-          field(free ? 'Conversation starters & angles' : 'Core Questions & Discussion Angles', ta('questions', 5, '1. First question…\n2. Follow-up angle…\n3. Practical advice…'), { flex: 2, minWidth: '300px' }),
+          h('div', { style: { flex: 2, minWidth: '300px' } },
+            h('div', { class: 'row', style: { gap: '6px', marginBottom: '2px' } }, lbl(free ? 'Conversation starters & angles' : 'Core Questions & Discussion Angles'), h('span', { class: 'grow' }),
+              vm.P.show ? h('button', { class: 'btn sm ghost', title: 'Questions saved for the whole show', onclick: () => questionBankDialog(g.id) }, icon('book', 13), 'Question bank…') : null,
+              vm.P.show && (g.questions || '').trim() ? h('button', { class: 'btn sm ghost', title: 'Keep these questions to ask other guests', onclick: () => { const n = new ShowVM().bankQuestions(g.questions); toast(n ? `${n} question${n === 1 ? '' : 's'} added to the bank` : 'They’re all in the bank already'); } }, icon('star', 13), 'Save to bank') : null),
+            ta('questions', 5, '1. First question…\n2. Follow-up angle…\n3. Practical advice…')),
           h('div', { style: { flex: 1, minWidth: '240px' } }, h('label', { class: 'lbl small', style: { color: 'var(--warn)', fontWeight: 600 } }, '⚠️ Sensitive / No-Go Topics (Do NOT ask)'),
             ta('nogo', 5, 'Topics the guest requested to avoid, legal non-disclosures, private topics…', { borderColor: g.nogo ? 'var(--warn)' : 'var(--border)', background: g.nogo ? 'color-mix(in srgb, var(--warn) 6%, transparent)' : 'transparent' }))));
     }))];
+  }
+
+  /* the note for a remote guest: when, the link, a sound checklist, the topics (js/models/podpost.model.js) */
+  function guestKitDialog(id) {
+    const g = vm.guests.find(x => x.id === id); if (!g) return;
+    const sg = vm.P.show && g.showGuestId ? vm.P.show.guests.find(x => x.id === g.showGuestId) : null, email = sg && sg.email;
+    const o = { time: '', questions: false };
+    const txt = h('textarea', { class: 'inp', rows: 18, style: { fontSize: '13px', lineHeight: '1.45' } });
+    const fill = () => { txt.value = vm.guestKit(id, o); };
+    const ep = vm.episode, today = new Date().toISOString().slice(0, 10);
+    const body = h('div', {},
+      h('p', { class: 'small muted', style: { marginTop: 0 } }, ep && ep.recorded ? `Recording on ${ep.recorded} (from the episode). ` : vm.P.show ? 'Set the recording date on the episode (Show & episodes) and it appears here. ' : '', 'Edit the note as you like before you send it.'),
+      h('div', { class: 'row wrap', style: { gap: '12px', alignItems: 'center', marginBottom: '10px' } },
+        h('label', { class: 'row small', style: { gap: '6px' } }, 'Time', h('input', { class: 'inp sm', style: { width: '150px' }, placeholder: '18:00 UK time', oninput: e => { o.time = e.target.value; fill(); } })),
+        h('label', { class: 'row small', style: { gap: '6px', cursor: 'pointer' } }, h('input', { type: 'checkbox', onchange: e => { o.questions = e.target.checked; fill(); } }), 'Include the questions')),
+      txt);
+    fill();
+    const sent = () => { vm.kitSent(id, today); toast('Marked as sent'); };
+    modal({ title: `Guest kit — ${g.name || 'guest'}`, wide: true, body, buttons: [
+      { label: 'Close' },
+      ...(email ? [{ label: 'Open in email', onClick: () => { location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Recording: ' + vm.episodeTitle)}&body=${encodeURIComponent(txt.value)}`; sent(); } }] : []),
+      { label: 'Copy', onClick: () => { copy(txt.value, 'Guest kit copied'); return false; } },
+      { label: g.kitSent ? 'Copy & mark sent again' : 'Copy & mark sent', primary: true, onClick: () => { copy(txt.value, 'Guest kit copied'); sent(); } }] });
+  }
+  /* questions saved for the whole show, to add to this guest (js/models/showbook.model.js) */
+  function questionBankDialog(gid) {
+    const s = new ShowVM(), f = { q: '', tag: '' }, list = h('div', { class: 'ld-list', style: { maxHeight: '50vh', overflow: 'auto' } });
+    const tagSel = h('select', { class: 'inp sm', style: { width: 'auto' }, onchange: e => { f.tag = e.target.value; render(); } });
+    const render = () => {
+      const g = vm.guests.find(x => x.id === gid), here = new Set(PodPost.questionLines(g && g.questions).map(x => x.toLowerCase())), Q = s.questionList(f);
+      morph(tagSel, [h('option', { value: '' }, 'All tags'), ...s.questionTags.map(t => h('option', { value: t, selected: t === f.tag }, t))]);
+      morph(list, Q.length ? Q.map(q => h('div', { class: 'row', 'data-key': q.id, style: { gap: '8px', padding: '6px 0', borderBottom: '1px solid var(--border)' } },
+        h('div', { class: 'grow' }, h('div', {}, q.text), h('div', { class: 'small muted' }, [q.tags, q.uses ? `asked ${q.uses}×` : ''].filter(Boolean).join(' · '))),
+        here.has(q.text.toLowerCase()) ? h('span', { class: 'chip' }, icon('check', 12), 'Added')
+          : h('button', { class: 'btn sm', onclick: () => { s.askHere(q.id, gid); vm.refresh(); render(); } }, icon('plus', 13), 'Add')))
+        : [h('p', { class: 'small muted' }, s.S.questions.length ? 'Nothing matches.' : 'The bank is empty. Use “Save to bank” on a guest’s questions, or add one below.')]);
+    };
+    const add = h('input', { class: 'inp', placeholder: 'A new question for the bank…', onkeydown: e => { if (e.key === 'Enter' && add.value.trim()) { s.addQuestion(add.value, f.tag); add.value = ''; render(); } } });
+    render();
+    modal({ title: 'Question bank', wide: true, body: h('div', {},
+      h('div', { class: 'row', style: { gap: '8px', marginBottom: '10px' } }, h('input', { class: 'inp', placeholder: 'Search questions…', oninput: e => { f.q = e.target.value; render(); } }), tagSel),
+      list, h('div', { style: { marginTop: '12px' } }, add)), buttons: [{ label: 'Done', primary: true }] });
+  }
+
+  /* ---------- post-production: tracks, notes from the recording, transcript ---------- */
+  let trQ = '', trAll = false;
+  function postTab() {
+    const T = vm.tracks, st = vm.trackStats, ed = vm.editNotes, tr = vm.transcript;
+    const trackCard = h('div', { class: 'card', 'data-key': 'tracks', style: { padding: '16px 20px' } },
+      h('div', { class: 'row wrap', style: { marginBottom: '10px', gap: '8px' } },
+        h('h3', { style: { margin: 0, fontSize: '16px' } }, `Track sheet · ${T.length}`),
+        T.length ? h('span', { class: 'small muted' }, PodPost.TRACK_STATUS.map(s => `${st[s]} ${s.toLowerCase()}`).join(' · ')) : null, h('span', { class: 'grow' }),
+        h('button', { class: 'btn sm', title: 'A track for each host, guest and camera not on the sheet yet', onclick: () => { const n = vm.fillTracks(); toast(n ? `Added ${n} track${n === 1 ? '' : 's'}` : 'Everyone is on the sheet already'); } }, icon('users', 13), 'Fill from the line-up'),
+        h('button', { class: 'btn sm primary', onclick: () => vm.addTrack() }, icon('plus', 13), 'Add track'),
+        T.length ? h('button', { class: 'btn sm ghost', onclick: () => copy(vm.trackSheet, 'Track sheet copied') }, icon('copy', 13), 'Copy for the editor') : null,
+        T.length ? h('button', { class: 'btn sm ghost', onclick: () => download(slugOf(vm.episodeTitle) + '-tracks.csv', toCSV(vm.trackCsv), 'text/csv') }, icon('download', 13), 'CSV') : null),
+      T.length ? h('div', { class: 'rep-wrap' }, h('table', { class: 'tbl wide' },
+        h('thead', {}, h('tr', {}, ['Who', 'Role', 'Source / mic', 'File', 'Sync', 'Status', 'Notes', ''].map(x => h('th', {}, x)))),
+        h('tbody', {}, T.map(t => { const s = k => e => vm.setTrack(t.id, k, e.target.value);
+          return h('tr', { 'data-key': t.id },
+            h('td', {}, h('input', { class: 'cell', style: { fontWeight: 600, minWidth: '110px' }, value: t.who, placeholder: 'Name', oninput: s('who') })),
+            h('td', {}, h('select', { class: 'cell', onchange: s('role') }, opts(PodPost.ROLES.includes(t.role) ? PodPost.ROLES : [t.role, ...PodPost.ROLES], t.role))),
+            h('td', {}, h('input', { class: 'cell', value: t.source, placeholder: 'SM7B → Zoom H6 ch1', oninput: s('source') })),
+            h('td', {}, h('input', { class: 'cell', value: t.file, placeholder: 'ann_local.wav', oninput: s('file') })),
+            h('td', {}, h('input', { class: 'cell', style: { width: '90px' }, value: t.offset, placeholder: '+0.42s', title: 'How far to slide this track to line up (from the sync clap)', oninput: s('offset') })),
+            h('td', {}, h('select', { class: 'cell', style: { color: PodPost.TRACK_TONE[t.status], fontWeight: 600 }, onchange: s('status') }, opts(PodPost.TRACK_STATUS, t.status))),
+            h('td', {}, h('input', { class: 'cell', value: t.notes, placeholder: 'Hum at 20:00, re-sent file…', oninput: s('notes') })),
+            h('td', {}, ibtn('trash', 'Remove track', () => vm.removeTrack(t.id), 'danger'))); }))))
+        : h('p', { class: 'small muted', style: { margin: 0 } }, 'One row per recorded file — each mic, each remote guest’s local recording, each camera — so the editor knows what to expect and nothing goes missing.'));
+    const edCard = h('div', { class: 'card', 'data-key': 'ednotes', style: { padding: '16px 20px' } },
+      h('h3', { style: { margin: '0 0 10px', fontSize: '16px' } }, `Notes from the recording · ${ed.length}`),
+      ed.length ? h('div', { class: 'ld-list', style: { fontFamily: 'var(--mono)', fontSize: '13px' } }, ed.map(m => h('div', {}, `[${M.stamp(m.time)}]${m.obs ? ` (OBS ${m.obs})` : ''} `, h('b', { style: { color: m.what === 'Problem' ? 'var(--danger)' : m.what === 'Sync' ? 'var(--accent)' : 'inherit' } }, m.what), `: ${m.label}`)))
+        : h('p', { class: 'small muted', style: { margin: 0 } }, 'Problems, sync claps and markers dropped on the live desk show up here with their times, and go out with the track sheet.'));
+    return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '16px' } }, trackCard, edCard, transcriptCard(tr));
+  }
+  async function importTranscript(text, name) {
+    if (!text || !text.trim()) return;
+    if (vm.transcript && !(await confirmBox('Replace the transcript you have?', 'Replace', 'Replace transcript?'))) return;
+    const n = vm.importTranscript(text, name); toast(n ? `Transcript added — ${n} lines` : 'Couldn’t find any lines in that.', !n);
+  }
+  function pasteTranscript() {
+    const ta = h('textarea', { class: 'inp', rows: 14, placeholder: '[00:00:05] Ann: Welcome to the show…\nor subtitles (SRT / VTT), or plain text' });
+    modal({ title: 'Paste a transcript', wide: true, body: h('div', {}, h('p', { class: 'small muted', style: { marginTop: 0 } }, 'From Descript, Riverside, Otter, YouTube or any tool: subtitles (SRT / VTT) or text with speaker names and times.'), ta),
+      buttons: [{ label: 'Cancel' }, { label: 'Add transcript', primary: true, onClick: () => { importTranscript(ta.value, 'Pasted'); } }] });
+  }
+  function transcriptCard(tr) {
+    const head = h('div', { class: 'row wrap', style: { marginBottom: '10px', gap: '8px' } }, h('h3', { style: { margin: 0, fontSize: '16px' } }, 'Transcript'),
+      tr ? h('span', { class: 'small muted' }, `${tr.lines.length} lines${tr.name ? ' · ' + tr.name : ''}`) : null, h('span', { class: 'grow' }),
+      h('button', { class: 'btn sm', onclick: async () => { const f = await pickFile('.srt,.vtt,.txt,.md,text/plain'); if (f) importTranscript(await readText(f), f.name); } }, icon('upload', 13), tr ? 'Replace from file' : 'Open a file'),
+      h('button', { class: 'btn sm', onclick: pasteTranscript }, icon('copy', 13), 'Paste'),
+      tr ? h('button', { class: 'icon-btn danger', title: 'Remove the transcript', onclick: async () => { if (await confirmBox('Remove the transcript from this episode?', 'Remove')) vm.clearTranscript(); } }, icon('trash', 14)) : null);
+    if (!tr) return h('div', { class: 'card', 'data-key': 'tr', style: { padding: '16px 20px' } }, head,
+      h('p', { class: 'small muted', style: { margin: 0 } }, 'Add the transcript from your recording or editing tool (subtitles or text). Name the speakers, see who talked how much, search it, pull clips and chapters from it, and export it clean for the show notes or as subtitles.'));
+    const timed = tr.lines.some(l => l.t != null), TT = vm.talkTime, total = TT.reduce((a, r) => a + r.words, 0);
+    const people = h('div', { class: 'row wrap', style: { gap: '8px', marginBottom: '12px' } },
+      TT.map(r => h('button', { class: 'chip', title: 'Rename this speaker everywhere', onclick: async () => { const to = await promptBox('Rename speaker', `Everything “${r.who}” says will be under this name`, r.who === 'Unknown' ? '' : r.who); if (to != null) { const n = vm.renameSpeaker(r.who === 'Unknown' ? '' : r.who, to); toast(`Renamed ${n} line${n === 1 ? '' : 's'}`); } } },
+        icon('user', 12), h('b', {}, r.who), ` ${Math.round(r.share * 100)}%`, r.sec ? h('span', { class: 'muted' }, ` · ${PodLiveModel.fmtSec(r.sec)}`) : null)),
+      h('span', { class: 'small muted' }, `${total.toLocaleString()} words · click a name to rename`));
+    const bar = h('div', { class: 'row', style: { height: '6px', borderRadius: '3px', overflow: 'hidden', marginBottom: '12px' } }, TT.map((r, i) => h('div', { title: `${r.who} ${Math.round(r.share * 100)}%`, style: { width: r.share * 100 + '%', alignSelf: 'stretch', background: `hsl(${(i * 67 + 210) % 360} 60% 55%)` } })));
+    const exp = h('div', { class: 'row wrap', style: { gap: '8px', marginBottom: '12px' } },
+      h('input', { class: 'inp sm', style: { maxWidth: '260px' }, placeholder: 'Search the transcript…', value: trQ, oninput: e => { trQ = e.target.value; trAll = false; draw(); } }), h('span', { class: 'grow' }),
+      h('button', { class: 'btn sm ghost', onclick: () => copy(vm.transcriptText({ times: timed }), 'Transcript copied') }, icon('copy', 13), 'Copy'),
+      h('button', { class: 'btn sm ghost', title: 'Without ums, uhs and repeated words', onclick: () => copy(vm.transcriptText({ clean: true }), 'Clean transcript copied') }, icon('wand', 13), 'Copy clean'),
+      h('button', { class: 'btn sm ghost', onclick: () => download(slugOf(vm.episodeTitle) + '-transcript.txt', vm.transcriptText({ times: timed, clean: true }), 'text/plain') }, icon('download', 13), '.txt'),
+      timed ? h('button', { class: 'btn sm ghost', title: 'Subtitles for YouTube and video players', onclick: () => download(slugOf(vm.episodeTitle) + '.srt', vm.srt, 'application/x-subrip') }, icon('download', 13), '.srt') : null);
+    const L = vm.searchTranscript(trQ), shown = trAll ? L : L.slice(0, 150);
+    const lines = h('div', { class: 'pp-lines' }, shown.map(l => h('div', { class: 'pp-line', 'data-key': l.id },
+      h('span', { class: 'pp-t' }, l.t != null ? M.stamp(l.t) : ''), h('b', { class: 'pp-who' }, l.who),
+      h('div', { class: 'pp-text', contentEditable: 'true', spellcheck: false, onblur: e => { const v = e.target.textContent.trim(); if (v !== l.text) vm.setLine(l.id, 'text', v); } }, l.text),
+      l.t != null ? h('span', { class: 'pp-acts' },
+        ibtn('film', 'Make a clip from here', () => { const c = vm.clipFromLine(l.id); if (c) toast(`Clip ${M.stamp(c.in)}–${M.stamp(c.out)} added (Show notes & chapters)`); }),
+        ibtn('flag', 'Start a chapter here', () => { vm.chapterAtLine(l.id); toast('Chapter added at ' + M.stamp(l.t)); })) : null)));
+    return h('div', { class: 'card', 'data-key': 'tr', style: { padding: '16px 20px' } }, head, people, bar, exp,
+      trQ ? h('p', { class: 'small muted' }, `${L.length} line${L.length === 1 ? '' : 's'} with “${trQ}”`) : null, lines,
+      L.length > shown.length ? h('button', { class: 'btn sm', style: { marginTop: '8px' }, onclick: () => { trAll = true; draw(); } }, `Show all ${L.length} lines`) : null);
+  }
+
+  /* ---------- publish checklist ---------- */
+  const STEP_TAB = { notes: 'notes', chapters: 'notes', clips: 'notes', title: 'notes', transcript: 'post', tracks: 'post', edit: 'post', releases: 'guests', reads: 'sponsors', guests: 'guests' };
+  function publishTab() {
+    const C = vm.checklist, pr = vm.publishProgress, e = vm.episode, s = e ? new ShowVM() : null, all = pr.total && pr.done === pr.total;
+    const head = h('div', { class: 'card', 'data-key': 'pub-h', style: { padding: '16px 20px' } },
+      h('div', { class: 'row wrap', style: { gap: '14px', alignItems: 'center' } },
+        h('div', {}, h('div', { style: { fontSize: '22px', fontWeight: 700 } }, `${pr.done} of ${pr.total}`), h('div', { class: 'small muted' }, all ? 'Everything’s done' : 'steps done')),
+        h('div', { class: 'grow', style: { height: '8px', background: 'var(--surface2)', borderRadius: '4px', overflow: 'hidden', minWidth: '160px' } },
+          h('div', { style: { width: (pr.total ? pr.done / pr.total * 100 : 0) + '%', height: '100%', background: all ? 'var(--ok)' : 'var(--accent)' } })),
+        e ? h('label', { class: 'row small', style: { gap: '6px' } }, 'Release date', h('input', { class: 'inp sm', type: 'date', value: e.release || '', onchange: x => { s.set(e.id, 'release', x.target.value); vm.refresh(); } })) : null,
+        e ? (e.status === 'Published' ? h('span', { class: 'pill', style: { background: 'var(--ok)', color: '#fff' } }, 'Published')
+          : h('button', { class: 'btn sm' + (all ? ' primary' : ''), title: all ? '' : 'You can mark it published before every step is ticked', onclick: () => { s.set(e.id, 'status', 'Published'); vm.refresh(); toast(`${vm.episodeTitle} is published`); } }, icon('check', 13), 'Mark as published')) : null),
+      h('p', { class: 'small muted', style: { margin: '10px 0 0' } }, 'Steps marked “auto” tick themselves from the episode (show notes written, sponsor reads recorded, releases signed…). Untick “needed” on anything this episode doesn’t need.'));
+    const groups = PodPost.GROUPS.map(gname => { const rows = C.filter(r => r.group === gname); return rows.length ? h('div', { class: 'card', 'data-key': 'g-' + gname, style: { padding: '14px 20px' } },
+      h('h3', { style: { margin: '0 0 8px', fontSize: '15px' } }, `${gname} · ${rows.filter(r => r.done && !r.skipped).length}/${rows.filter(r => !r.skipped).length}`),
+      rows.map(r => h('div', { class: 'row pp-step' + (r.skipped ? ' skipped' : ''), 'data-key': r.key, style: { gap: '10px', padding: '5px 0' } },
+        h('input', { type: 'checkbox', checked: r.done, disabled: r.auto || r.skipped, title: r.auto ? 'Ticked from the episode' : '', onchange: x => vm.checkStep(r.key, x.target.checked) }),
+        h('span', { class: 'grow', style: { textDecoration: r.skipped ? 'line-through' : '', color: r.skipped ? 'var(--muted)' : '' } }, r.label),
+        r.auto ? h('span', { class: 'chip', title: 'Ticked because the episode shows it’s done' }, 'auto') : null,
+        STEP_TAB[r.key] && !r.done && !r.skipped ? h('button', { class: 'btn sm ghost', onclick: () => vm.setTab(STEP_TAB[r.key]) }, 'Go') : null,
+        r.extra ? ibtn('trash', 'Remove this step', () => vm.removeStep(r.key), 'danger')
+          : h('label', { class: 'row small muted', style: { gap: '4px', cursor: 'pointer' }, title: 'Untick if this episode doesn’t need this step' }, h('input', { type: 'checkbox', checked: !r.skipped, onchange: x => vm.skipStep(r.key, !x.target.checked) }), 'needed')))) : null; });
+    const inp = h('input', { class: 'inp', placeholder: 'Another step for this episode (e.g. Send to the network)…' }), grp = h('select', { class: 'inp', style: { width: 'auto' } }, opts(PodPost.GROUPS, 'Release'));
+    const addStep = () => { if (vm.addStep(inp.value, grp.value)) inp.value = ''; };
+    inp.onkeydown = x => { if (x.key === 'Enter') addStep(); };
+    const add = h('div', { class: 'row', 'data-key': 'pub-add', style: { gap: '8px' } }, inp, grp, h('button', { class: 'btn', onclick: addStep }, icon('plus', 14), 'Add step'));
+    return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } }, head, ...groups.filter(Boolean), add);
   }
 
   /* ---------- sponsors ---------- */
@@ -572,19 +721,44 @@ Views.rundown = function (root) {
     const chCard = h('div', { class: 'card', style: { padding: '16px 20px' } },
       h('div', { class: 'row', style: { marginBottom: '10px' } },
         h('h3', { style: { margin: 0, fontSize: '16px' } }, 'Episode Chapters (YouTube / Apple / Spotify Timestamps)'), h('span', { class: 'grow' }),
-        h('span', { class: 'pill', style: { marginRight: '8px' } }, ch.source === 'recorded' ? 'From the recording' : 'From the plan'),
-        h('button', { class: 'btn sm primary', onclick: () => copy(vm.chapterText, 'Chapter timestamps copied') }, icon('copy', 14), 'Copy chapter timestamps')),
-      h('p', { class: 'small muted', style: { margin: '0 0 10px' } }, ch.source === 'recorded'
-        ? 'Taken from when each segment actually started in the recording session. Adjust for edits made in post.'
+        h('span', { class: 'pill', style: { marginRight: '8px' } }, { edited: 'Edited', recorded: 'From the recording', planned: 'From the plan' }[ch.source]),
+        ch.source === 'edited' ? h('button', { class: 'btn sm ghost', title: 'Drop your edits and follow the recording or the plan again', onclick: async () => { if (await confirmBox('Drop the edited chapters and go back to automatic ones?', 'Back to automatic')) vm.resetChapters(); } }, icon('rotate', 13), 'Automatic')
+          : h('button', { class: 'btn sm', onclick: () => vm.editChapters() }, icon('edit', 13), 'Edit chapters'),
+        vm.transcript && vm.transcript.lines.some(l => l.t != null) ? h('button', { class: 'btn sm ghost', title: 'A starting point from the transcript: a chapter every five minutes, named after what’s said', onclick: async () => { if (ch.source !== 'edited' || await confirmBox('Replace the edited chapters with ones from the transcript?', 'Replace')) vm.chaptersFromTranscript(); } }, 'From the transcript') : null,
+        h('button', { class: 'btn sm primary', style: { marginLeft: '6px' }, onclick: () => copy(vm.chapterText, 'Chapter timestamps copied') }, icon('copy', 14), 'Copy chapter timestamps')),
+      h('p', { class: 'small muted', style: { margin: '0 0 10px' } }, ch.source === 'edited' ? 'Your chapters — times as m:ss or h:mm:ss. They go into the show notes as they are.'
+        : ch.source === 'recorded'
+        ? 'Taken from when each segment actually started in the recording session. Edit them to allow for cuts made in post.'
         : (vm.isFree ? 'From your topics in order (freeflow shows rarely run to plan — record with the live desk and the chapters follow what actually happened).' : 'Generated from your episode rundown. Record with the live desk to get chapters from the real timings.')
           + (vid ? ' YouTube needs the first chapter at 00:00, at least three chapters, each 10 seconds or longer.' : '')),
-      h('pre', { class: 'inp', style: { maxHeight: '180px', overflow: 'auto', background: 'var(--surface2)', padding: '10px 14px', fontFamily: 'var(--mono)', fontSize: '13px' } },
-        ch.list.length ? ch.list.map(c => `${M.stamp(c.sec)} - ${c.title}`).join('\n') : 'No active segments in rundown yet.'));
-    const clipCard = vid || clips.length ? h('div', { class: 'card', style: { padding: '16px 20px' } },
-      h('div', { class: 'row', style: { marginBottom: '10px' } }, h('h3', { style: { margin: 0, fontSize: '16px' } }, `Clips for social${vid && vm.video.clips ? ` (${vm.video.clips})` : ''} · ${clips.length}`), h('span', { class: 'grow' }),
-        clips.length ? h('button', { class: 'btn sm', onclick: () => copy(vm.clipText, 'Clip list copied') }, icon('copy', 14), 'Copy clip list') : null),
-      clips.length ? h('pre', { class: 'inp', style: { maxHeight: '160px', overflow: 'auto', background: 'var(--surface2)', padding: '10px 14px', fontFamily: 'var(--mono)', fontSize: '13px' } }, vm.clipText)
-        : h('p', { class: 'small muted', style: { margin: 0 } }, 'Mark clips while recording on the live desk (“Clip in” / “Clip out”, or ⭐ for a highlight) and they’re listed here with in and out times.')) : null;
+      ch.source === 'edited' ? h('div', {},
+        h('table', { class: 'tbl' }, h('tbody', {}, ch.list.map((c, i) => h('tr', { 'data-key': 'ch' + i + ':' + c.sec },
+          h('td', { style: { width: '110px' } }, h('input', { class: 'cell', style: { fontFamily: 'var(--mono)' }, value: M.stamp(c.sec), onchange: e => { if (!vm.setChapter(i, 'sec', e.target.value)) { toast('Use a time like 12:30 or 1:02:03', true); e.target.value = M.stamp(c.sec); } } })),
+          h('td', {}, h('input', { class: 'cell', value: c.title, placeholder: 'Chapter title', oninput: e => vm.setChapter(i, 'title', e.target.value) })),
+          h('td', { style: { width: '44px' } }, ibtn('trash', 'Remove chapter', () => vm.removeChapter(i), 'danger')))))),
+        h('button', { class: 'btn sm', style: { marginTop: '8px' }, onclick: () => { const last = ch.list[ch.list.length - 1]; vm.addChapter(last ? last.sec + 60 : 0, 'New chapter'); } }, icon('plus', 13), 'Add chapter'))
+        : h('pre', { class: 'inp', style: { maxHeight: '180px', overflow: 'auto', background: 'var(--surface2)', padding: '10px 14px', fontFamily: 'var(--mono)', fontSize: '13px' } },
+          ch.list.length ? ch.list.map(c => `${M.stamp(c.sec)} - ${c.title}`).join('\n') : 'No active segments in rundown yet.'),
+      vm.chapterProblems.length ? h('div', { class: 'small', style: { color: 'var(--warn)', marginTop: '8px' } }, vm.chapterProblems.map(p => h('div', {}, '⚠ ' + p))) : null);
+    const sugg = vm.clipSuggestions;
+    const clipCard = h('div', { class: 'card', style: { padding: '16px 20px' } },
+      h('div', { class: 'row wrap', style: { marginBottom: '10px', gap: '8px' } }, h('h3', { style: { margin: 0, fontSize: '16px' } }, `Clips for social${vid && vm.video.clips ? ` (${vm.video.clips})` : ''} · ${clips.length}`), h('span', { class: 'grow' }),
+        sugg.length ? h('button', { class: 'btn sm primary', title: sugg.map(c => `${M.stamp(c.in)} ${c.label}`).join('\n'), onclick: () => { const n = vm.addSuggested(); toast(`Added ${n} clip${n === 1 ? '' : 's'}`); } }, icon('plus', 13), `Add ${sugg.length} marked while recording`) : null,
+        h('button', { class: 'btn sm', onclick: () => vm.addClip({ label: 'New clip' }) }, icon('plus', 13), 'Add clip'),
+        clips.length ? h('button', { class: 'btn sm ghost', onclick: () => copy(vm.clipText, 'Clip list copied') }, icon('copy', 14), 'Copy clip list') : null),
+      clips.length ? h('div', { class: 'rep-wrap' }, h('table', { class: 'tbl wide' },
+        h('thead', {}, h('tr', {}, ['In', 'Out', 'Length', 'What', 'For', 'Status', ''].map(x => h('th', {}, x)))),
+        h('tbody', {}, clips.map(c => { const s = k => e => { if (vm.setClip(c.id, k, e.target.value) === false && (k === 'in' || k === 'out')) { toast('Use a time like 12:30, after the in point', true); e.target.value = M.stamp(c[k]); } };
+          const words = vm.clipWords(c);
+          return h('tr', { 'data-key': c.id },
+            h('td', { style: { width: '90px' } }, h('input', { class: 'cell', style: { fontFamily: 'var(--mono)' }, value: M.stamp(c.in), onchange: s('in') })),
+            h('td', { style: { width: '90px' } }, h('input', { class: 'cell', style: { fontFamily: 'var(--mono)' }, value: M.stamp(c.out), onchange: s('out') })),
+            h('td', { class: 'small muted', style: { width: '60px' } }, Math.round(c.out - c.in) + 's'),
+            h('td', {}, h('input', { class: 'cell', value: c.label, placeholder: 'The moment', oninput: s('label') })),
+            h('td', {}, h('select', { class: 'cell', onchange: s('platform') }, h('option', { value: '' }, '—'), opts(PodPost.PLATFORMS.includes(c.platform) || !c.platform ? PodPost.PLATFORMS : [c.platform, ...PodPost.PLATFORMS], c.platform))),
+            h('td', {}, h('select', { class: 'cell', style: { color: PodPost.CLIP_TONE[c.status], fontWeight: 600 }, onchange: s('status') }, opts(PodPost.CLIP_STATUS, c.status))),
+            h('td', { style: { whiteSpace: 'nowrap' } }, words ? ibtn('copy', 'Copy what’s said (for captions)', () => copy(words, 'Clip words copied')) : null, ibtn('trash', 'Remove clip', () => vm.removeClip(c.id), 'danger'))); }))))
+        : h('p', { class: 'small muted', style: { margin: 0 } }, 'Mark clips while recording on the live desk (“Clip in” / “Clip out”, or ⭐ for a highlight), pull them from the transcript (Post-production), or add them here. Track each one to posted.'));
     const metaCard = h('div', { class: 'card', style: { padding: '16px 20px' } },
       h('h3', { style: { margin: '0 0 12px', fontSize: '16px' } }, 'Episode Description & Links'),
       h('div', { class: 'field' }, h('label', { class: 'lbl' }, 'Episode Summary / Description'), h('textarea', { class: 'inp', rows: 4, value: n.summary || '', placeholder: 'In this episode, we dive into…', oninput: set('summary') })),

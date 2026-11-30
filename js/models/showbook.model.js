@@ -13,6 +13,7 @@
    S.ideas     [{ id, title, notes, kind, status, from, usedIn, created }]
    S.segments  [{ id, title, dur, bullets, cues, notes, priority, gfx, cam }]
    S.templates [{ id, name, desc, data, created }]      data: an episode's format (ShowModel.formatOf)
+   S.questions [{ id, text, tags, uses }]               the question bank: questions worth asking again
    Episodes point back: an episode guest has showGuestId, a sponsor read has
    dealId. The episode keeps its own copy (questions, release, read status),
    so a guest's profile can change without rewriting old episodes.
@@ -31,7 +32,7 @@ const ShowBook = (() => {
   const IDEA_STATUS = ['Open', 'Used', 'Dropped'];
   const IDEA_FIELDS = ['title', 'notes', 'kind', 'status'];
   const SEG_FIELDS = ['title', 'dur', 'bullets', 'cues', 'notes', 'priority', 'gfx', 'cam'];
-  const LISTS = ['guests', 'deals', 'ideas', 'segments', 'templates'];
+  const LISTS = ['guests', 'deals', 'ideas', 'segments', 'templates', 'questions'];
   const RECORDED = ShowModel.STAGES.indexOf('Recorded'), PUBLISHED = ShowModel.STAGES.indexOf('Published');
   const stage = e => ShowModel.STAGES.indexOf(e.status);
   const low = s => String(s || '').trim().toLowerCase();
@@ -171,6 +172,30 @@ const ShowBook = (() => {
   /** not worth keeping: stop offering it */
   function dismissParked(e, segId) { const s = pd(e).rundown.find(x => x.id === segId); if (!s) return false; s.kept = true; return true; }
 
+  /* ---------- question bank ---------- */
+  const qKey = t => low(t).replace(/[^\w]+/g, ' ').trim();
+  /** a question for the bank → it (null when empty or already there) */
+  function addQuestion(S, text, tags = '') {
+    text = String(text || '').replace(/^\s*(?:\d+[.)]|[•\-*])\s*/, '').trim(); if (!text) return null;
+    if (S.questions.some(q => qKey(q.text) === qKey(text))) return null;
+    const q = { id: newId(), text, tags: String(tags || '').trim(), uses: 0 }; S.questions.push(q); return q;
+  }
+  /** every question in a block of text (one per line, numbered or not) → how many were new */
+  const bankQuestions = (S, text, tags = '') => String(text || '').split('\n').filter(l => addQuestion(S, l, tags)).length;
+  function setQuestion(S, id, k, v) { const q = S.questions.find(x => x.id === id); return !!q && setField(q, ['text', 'tags'], k, v); }
+  const removeQuestion = (S, id) => drop(S, 'questions', id);
+  const tagsOf = q => String(q.tags || '').split(',').map(t => t.trim()).filter(Boolean);
+  /** the bank, filtered by words and a tag; most asked first */
+  const questions = (S, f = {}) => S.questions.filter(q => has(f.q, q.text, q.tags) && (!f.tag || tagsOf(q).some(t => low(t) === low(f.tag)))).sort((a, b) => (b.uses || 0) - (a.uses || 0));
+  const questionTags = S => [...new Set(S.questions.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b));
+  /** add a bank question to an episode guest's questions (numbered on) → true */
+  function ask(S, id, g) {
+    const q = S.questions.find(x => x.id === id); if (!q || !g) return false;
+    const lines = String(g.questions || '').split('\n').filter(l => l.trim()); if (lines.some(l => qKey(l.replace(/^\s*(?:\d+[.)]|[•\-*])\s*/, '')) === qKey(q.text))) return false;
+    const numbered = !lines.length || lines.every(l => /^\s*\d+[.)]/.test(l));
+    g.questions = [...lines, numbered ? `${lines.length + 1}. ${q.text}` : q.text].join('\n'); q.uses = (q.uses || 0) + 1; return true;
+  }
+
   /* ---------- segment library & episode templates ---------- */
   function saveSegment(S, seg) { const x = Object.assign({ id: newId() }, pick(seg, SEG_FIELDS)); S.segments.push(x); return x; }
   function setSegment(S, id, k, v) { const x = S.segments.find(s => s.id === id); return !!x && setField(x, SEG_FIELDS, k, v); }
@@ -196,5 +221,6 @@ const ShowBook = (() => {
     guest, addGuest, setGuest, removeGuest, appearances, guestRows, book, adopt, collect, pushProfile,
     deal, addDeal, setDeal, removeDeal, reads, dealStats, dealTotals, place, adoptRead, invoiced,
     addIdea, setIdea, removeIdea, ideas, useIdea, parked, keepParked, dismissParked,
-    saveSegment, setSegment, removeSegment, insertSegment, saveTemplate, setTemplate, removeTemplate, summary, fromTemplate };
+    saveSegment, setSegment, removeSegment, insertSegment, saveTemplate, setTemplate, removeTemplate, summary, fromTemplate,
+    addQuestion, bankQuestions, setQuestion, removeQuestion, questions, questionTags, tagsOf, ask };
 })();

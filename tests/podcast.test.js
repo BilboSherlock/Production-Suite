@@ -170,7 +170,7 @@ const makePcVM = (pd = {}) => {
 };
 test('podcast vm: tabs follow the medium; the tab is kept on the UI', () => {
   const { vm, ui } = makePcVM();
-  eq(vm.tabs.map(t => t[0]), ['rundown', 'guests', 'sponsors', 'gear', 'notes']);
+  eq(vm.tabs.map(t => t[0]), ['rundown', 'guests', 'sponsors', 'gear', 'notes', 'post', 'publish']);
   vm.setTab('video'); eq(vm.tab, 'rundown', 'no cameras tab for an audio show');
   vm.setMedium('video'); eq([vm.tabs[1][0], vm.cameras.length], ['video', 3], 'going filmed adds the cameras tab and three cameras');
   vm.setTab('video'); eq([vm.tab, ui.podTab], ['video', 'video']);
@@ -200,6 +200,7 @@ test('podcast vm: chapters and clips come from the saved recording when there is
   const { vm, setMarkers } = makePcVM();
   vm.useTemplate('solo'); eq([vm.chapters.source, vm.chapterText.split('\n')[1]], ['planned', '03:00 Part 1: How We Got Here (History/Context)']);
   setMarkers([{ time: 400, label: 'Started: Part 2: The Real Consequence', kind: 'segment' }, { time: 200, label: 'Gold', kind: 'quote' }]);
-  eq([vm.chapters.source, vm.chapterText, vm.clips.length], ['recorded', '00:00 The Hook & Thesis\n06:40 Part 2: The Real Consequence', 1]);
+  eq([vm.chapters.source, vm.chapterText, vm.clipSuggestions.length, vm.addSuggested(), vm.clips.length, vm.clipSuggestions.length], ['recorded', '00:00 The Hook & Thesis\n06:40 Part 2: The Real Consequence', 1, 1, 1, 0]);
+  vm.editChapters(); vm.setChapter(1, 'title', 'Part two'); eq([vm.chapters.source, vm.chapterText.split('\n')[1]], ['edited', '06:40 Part two'], 'edited chapters win');
   eq([vm.setNote('summary', 'Hi'), vm.setNote('evil', 1), vm.showNotes.split('\n')[3]], [true, false, 'Hi']);
 });

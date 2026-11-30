@@ -21,13 +21,18 @@ class PodcastVM extends ViewModel {
       gearCats: () => PODCAST_GEAR_CATS, gearStatuses: () => PODCAST_GEAR_STATUS, budgetCats: () => PODCAST_GEAR_BUDGET,
       series: P => P.series ? `${P.series.name} · ${epCode(P.series)}` : '',
       markers: P => PodLiveModel.read(P).markers,
+      episode: P => P.show ? ShowModel.cur(P) : null,
+      hosts: P => P.show ? ShowModel.hostsOf(P.show, ShowModel.cur(P)) : [],
+      now: () => Date.now(),
     }, opts.fx || {});
     this.gearUi = this.uiState('podGear', { q: '', status: '' });
   }
   /** the plan, read only */
   get pd() { return PodcastModel.read(this.P); }
   /** change the plan: fn(pd, P); quiet = save without redrawing (typing) */
-  _do(fn, quiet = false) { return this.commit(P => fn(PodcastModel.ensure(P), P), { quiet }); }
+  _do(fn, quiet = false) { return this.commit(P => fn(PodPost.ensure(PodcastModel.ensure(P)), P), { quiet }); }
+  /** the plan with the post sections filled in, read only */
+  get post() { return PodPost.ensure(Object.assign({}, this.pd)); }
 
   /* ---------- the show ---------- */
   get isFree() { return PodcastModel.isFree(this.pd); }
@@ -46,7 +51,8 @@ class PodcastVM extends ViewModel {
   get tabs() {
     const pd = this.pd;
     return [['rundown', this.isFree ? `Topics & clock (${PodcastModel.active(pd).length})` : 'Rundown & clock'], ...(this.isVideo ? [['video', `Cameras & set (${pd.video.cameras.length})`]] : []),
-      ['guests', `Guest prep (${pd.guests.length})`], ['sponsors', `Sponsor reads (${pd.sponsors.length})`], ['gear', `Gear & ${this.isVideo ? 'cameras' : 'mics'} (${pd.gear.length})`], ['notes', 'Show notes & chapters']];
+      ['guests', `Guest prep (${pd.guests.length})`], ['sponsors', `Sponsor reads (${pd.sponsors.length})`], ['gear', `Gear & ${this.isVideo ? 'cameras' : 'mics'} (${pd.gear.length})`], ['notes', 'Show notes & chapters'],
+      ['post', 'Post-production'], ['publish', `Publish ${this.publishProgress.done}/${this.publishProgress.total}`]];
   }
   get tab() { const t = this._ui.podTab || 'rundown'; return this.tabs.some(([k]) => k === t) ? t : 'rundown'; }
   setTab(k) { this._ui.podTab = k; this.notify(); }
@@ -126,9 +132,69 @@ class PodcastVM extends ViewModel {
   setNote(k, v) { if (!PodcastModel.NOTE_FIELDS.includes(k)) return false; this._do(pd => { pd.notes[k] = v; }, true); return true; }
   get markers() { return this._fx.markers(this.P) || []; }
   /** chapters: from the recording when it has segment markers, else from the plan — { source, list } */
-  get chapters() { return PodcastModel.chapters(this.pd, this.markers); }
+  get chapters() { return PodPost.chapters(this.post, this.markers); }
   get chapterText() { return PodcastModel.chapterText(this.chapters.list); }
-  get clips() { return PodcastModel.clips(this.markers); }
-  get clipText() { return PodcastModel.clipText(this.clips); }
+  get chapterProblems() { return PodPost.chapterProblems(this.chapters.list, this.isVideo); }
+  editChapters() { this._do(pd => PodPost.editChapters(pd, this.markers)); }
+  resetChapters() { this._do(pd => PodPost.resetChapters(pd)); }
+  addChapter(sec, title) { this._do(pd => { PodPost.editChapters(pd, this.markers); PodPost.addChapter(pd, sec, title); }); }
+  setChapter(i, k, v) { return this._do(pd => PodPost.setChapter(pd, i, k, v), k === 'title'); }
+  removeChapter(i) { this._do(pd => PodPost.removeChapter(pd, i)); }
+  /** chapters from the transcript's timings, to edit → how many */
+  chaptersFromTranscript() { return this._do(pd => { const L = PodPost.chaptersFromTranscript(pd.transcript); if (L.length) pd.chapters = L; return L.length; }); }
+  /** the clip list, and clips marked while recording that aren't on it */
+  get clips() { return this.post.clips; }
+  get clipSuggestions() { return PodPost.suggestions(this.post, this.markers); }
+  get clipText() { return PodPost.clipText(this.clips); }
+  addClip(o) { return this._do(pd => PodPost.addClip(pd, o)); }
+  addSuggested() { return this._do(pd => PodPost.suggestions(pd, this.markers).map(c => PodPost.addClip(pd, c)).length); }
+  setClip(id, k, v) { return this._do(pd => PodPost.setClip(pd, id, k, v), ['label', 'notes'].includes(k)); }
+  removeClip(id) { this._do(pd => PodPost.removeClip(pd, id)); }
+  clipWords(c) { return PodPost.clipWords(this.post.transcript, c); }
+
+  /* ---------- post-production: guest kit, tracks, transcript (js/models/podpost.model.js) ---------- */
+  get episode() { return this._fx.episode(this.P); }
+  get hostNames() { return this._fx.hosts(this.P).map(x => x.name).filter(Boolean); }
+  /** the note for a remote guest; o: { questions } */
+  guestKit(id, o = {}) {
+    const pd = this.pd, g = pd.guests.find(x => x.id === id), e = this.episode; if (!g) return '';
+    return PodPost.guestKit(pd, g, { show: this.P.show ? this.P.title : '', episode: e ? ShowModel.label(this.P.show, e) : this.P.title, date: e ? e.recorded : '', time: o.time || '',
+      hosts: this.hostNames, length: this.runLength, topics: PodPost.guestTopics(pd, g), questions: !!o.questions });
+  }
+  /** the kit went out today */
+  kitSent(id, date) { return this._do(pd => { const g = pd.guests.find(x => x.id === id); if (!g) return false; g.kitSent = date; return true; }); }
+  get tracks() { return this.post.tracks; }
+  get trackStats() { return PodPost.trackStats(this.post); }
+  addTrack(o) { return this._do(pd => PodPost.addTrack(pd, o)); }
+  setTrack(id, k, v) { return this._do(pd => PodPost.setTrack(pd, id, k, v), !['status', 'role'].includes(k)); }
+  removeTrack(id) { this._do(pd => PodPost.removeTrack(pd, id)); }
+  /** a track for each host, guest and camera not on the sheet → how many */
+  fillTracks() { const hosts = this._fx.hosts(this.P).filter(x => x.name).map(x => ({ who: x.name, role: /co/i.test(x.role || '') ? 'Co-host' : 'Host' })); return this._do(pd => PodPost.fillTracks(pd, hosts).length); }
+  get editNotes() { return PodPost.editNotes(this.markers); }
+  get trackSheet() { return PodPost.trackSheet(this.episodeTitle, this.post, this.markers); }
+  get trackCsv() { return PodPost.csv(this.post); }
+  get episodeTitle() { const e = this.episode; return e ? ShowModel.label(this.P.show, e) : this.P.title; }
+  get transcript() { return this.post.transcript; }
+  /** text or subtitles → how many lines (0 = nothing readable) */
+  importTranscript(text, name) { const L = PodPost.parseTranscript(text); if (!L.length) return 0; this._do(pd => PodPost.setTranscript(pd, L, name, this._fx.now())); return L.length; }
+  clearTranscript() { this._do(pd => { pd.transcript = null; }); }
+  get speakers() { return PodPost.speakers(this.transcript); }
+  renameSpeaker(from, to) { return this._do(pd => PodPost.renameSpeaker(pd.transcript, from, to)); }
+  setLine(id, k, v) { return this._do(pd => PodPost.setLine(pd.transcript, id, k, v), k === 'text'); }
+  get talkTime() { return PodPost.talkTime(this.transcript); }
+  searchTranscript(q) { return PodPost.search(this.transcript, q); }
+  transcriptText(o) { return PodPost.transcriptText(this.transcript, Object.assign({ title: this.episodeTitle }, o)); }
+  get srt() { return PodPost.srt(this.transcript); }
+  clipFromLine(id) { const c = PodPost.clipFromLine(this.transcript, id); return c ? this.addClip(c) : null; }
+  chapterAtLine(id) { const l = (this.transcript.lines || []).find(x => x.id === id); if (!l || l.t == null) return false; this.addChapter(Math.floor(l.t), PodPost.clean(l.text).split(/[.!?]/)[0].split(/\s+/).slice(0, 6).join(' ')); return true; }
+
+  /* ---------- publish ---------- */
+  get publishCtx() { const e = this.episode; return { chapters: this.chapters.list, title: e ? e.title : this.P.title, release: e ? e.release : '' }; }
+  get checklist() { return PodPost.checklist(this.post, this.publishCtx); }
+  get publishProgress() { return PodPost.progress(this.post, this.publishCtx); }
+  checkStep(key, on) { return this._do(pd => PodPost.check(pd, key, on)); }
+  skipStep(key, on) { return this._do(pd => PodPost.skip(pd, key, on)); }
+  addStep(label, group) { return this._do(pd => PodPost.addStep(pd, label, group)); }
+  removeStep(id) { this._do(pd => PodPost.removeStep(pd, id)); }
   get showNotes() { return PodcastModel.showNotes(this.P, this.pd, this.chapters.list, { series: this._fx.series(this.P) }); }
 }

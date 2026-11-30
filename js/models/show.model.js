@@ -56,7 +56,7 @@ const ShowModel = (() => {
       P.show.episodes.push(episode({ title: P.title || '', season: +se.season || 1, number: +se.ep || 1, status: 'Idea', created: P.created || now, updated: P.updated || now }, data));
     }
     const S = P.show; S.roster = Array.isArray(S.roster) ? S.roster : []; if (!['plain', 'seasons'].includes(S.numbering)) S.numbering = 'plain'; S.cadence = +S.cadence || 0; S.combined = Array.isArray(S.combined) ? S.combined : [];
-    ['guests', 'deals', 'ideas', 'segments', 'templates'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });   // show records: js/models/showbook.model.js
+    ['guests', 'deals', 'ideas', 'segments', 'templates', 'questions'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });   // show records: js/models/showbook.model.js
     S.episodes.forEach(e => fill(e, blank));
     if (!live(S).length) S.episodes.push(episode({ created: now, updated: now }, fill({ data: {} }, blank).data));
     EP_KEYS.forEach(k => {
