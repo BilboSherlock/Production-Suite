@@ -13,13 +13,16 @@ class PodLiveVM extends ViewModel {
    *   clock      the recording clock (default: PodTimer)
    *   fx         app helpers, replaceable in tests: pd(P) (the podcast plan, filled in for changes), read(P) (the plan for
    *              display, unchanged), now() (ms), today(), clockTxt(min),
-   *              newSegment(o), template(key, P, pd), ping(), chime()
+   *              newSegment(o), template(key, P, pd), ping(), chime();
+   *              OBS (js/obs.js): onRecord('recording' | 'paused'), onWrap(), onMarkers(new markers), onCam(camera)
    */
   constructor(opts = {}) {
     super(opts);
     this.clock = opts.clock || PodTimer;
     this._fx = Object.assign({ pd: P => PodcastModel.ensure(P), read: null, now: () => Date.now(), today: () => localISODate(), clockTxt: m => fmtTime(LiveModel.fromMin(m)),
-      newSegment: o => PodcastModel.segment(o), template: (key, P, pd) => PodcastModel.applyTemplate(pd, key), ping: () => PodAudio.playPing(), chime: () => PodAudio.playChime() }, opts.fx || {});
+      newSegment: o => PodcastModel.segment(o), template: (key, P, pd) => PodcastModel.applyTemplate(pd, key), ping: () => PodAudio.playPing(), chime: () => PodAudio.playChime(),
+      onRecord: s => typeof ObsDesk !== 'undefined' && ObsDesk.follow(s), onWrap: () => typeof ObsDesk !== 'undefined' && ObsDesk.wrap(),
+      onMarkers: m => typeof ObsDesk !== 'undefined' && ObsDesk.markers(m), onCam: c => typeof ObsDesk !== 'undefined' && ObsDesk.cam(c) }, opts.fx || {});
     this._restore();
   }
   /**
@@ -74,7 +77,7 @@ class PodLiveVM extends ViewModel {
   get date() { return this._fx.today(); }
   get taskFilter() { return PodLiveModel.taskFilter(this.date); }
   /** the editor's markers as text, oldest first */
-  get markersText() { return [...this.markers].reverse().map(m => `[${PodLiveModel.fmtSec(m.time)}] ${m.label}`).join('\n'); }
+  get markersText() { return [...this.markers].reverse().map(m => `[${PodLiveModel.fmtSec(m.time)}]${m.obs ? ` (OBS ${m.obs})` : ''} ${m.label}`).join('\n'); }
 
   /* ---------- this visit only (not saved) ---------- */
   isTicked(key) { return this.clock.checkedBullets.has(key); }
@@ -89,14 +92,18 @@ class PodLiveVM extends ViewModel {
   /* ---------- commands: each saves the session with the clock, records undo and redraws ---------- */
   _do(fn) {
     const at = this._fx.now(), c = this.clock;
-    return this.commit(P => { const L = PodLiveModel.ensure(P), r = fn(P, this._fx.pd(P), L, at); PodLiveModel.saveRec(L, c); return r; });
+    return this.commit(P => {
+      const L = PodLiveModel.ensure(P), n = c.markers.length, r = fn(P, this._fx.pd(P), L, at), added = c.markers.slice(0, Math.max(0, c.markers.length - n));
+      if (added.length) this._fx.onMarkers(added);   // new markers are at the front: OBS stamps its timecode on them
+      PodLiveModel.saveRec(L, c); return r;
+    });
   }
   /** an editor marker at the current time (with a ping) */
   mark(label, kind = 'marker') { this._fx.ping(); this._do(() => PodLiveModel.addMarker(this.clock, label, kind)); }
   /** a marker without the ping (soundboard, bleep) */
   logMarker(label, kind) { this._do(() => PodLiveModel.addMarker(this.clock, label, kind)); }
   removeMarker(index) { this._do(() => PodLiveModel.removeMarker(this.clock, index)); }
-  record() { return this._do((P, pd, L, at) => PodLiveModel.toggleRecord(pd, this.clock, L, at)); }
+  record() { const r = this._do((P, pd, L, at) => PodLiveModel.toggleRecord(pd, this.clock, L, at)); this._fx.onRecord(r); return r; }
   goTo(i) { this._fx.ping(); return this._do((P, pd, L, at) => PodLiveModel.goTo(pd, this.clock, L, i, at)); }
   /** false when that was the last segment */
   next() { const more = !!PodLiveModel.nextOf(this.rundown, this.state.idx, this.isFree); if (more) this._fx.ping(); return this._do((P, pd, L, at) => PodLiveModel.next(pd, this.clock, L, at)); }
@@ -109,7 +116,7 @@ class PodLiveVM extends ViewModel {
   /** freeflow: park a tangent as an if-time topic for later */
   park(title) { this._fx.ping(); return this._do((P, pd, L, at) => PodLiveModel.park(pd, this.clock, L, this._fx.newSegment({ title, dur: 5 }), at)); }
   /** filmed: the director cut to a camera */
-  camSwitch(id) { const c = this.cameras.find(x => x.id === id); if (!c) return; this._do(() => PodLiveModel.camSwitch(this.clock, c)); }
+  camSwitch(id) { const c = this.cameras.find(x => x.id === id); if (!c) return; this._do(() => PodLiveModel.camSwitch(this.clock, c)); this._fx.onCam(c); }
   /** filmed: the sync clap / slate */
   sync() { this.mark('Sync clap / slate', 'sync'); }
   /** back to 00:00 for a fresh take */
@@ -119,12 +126,14 @@ class PodLiveVM extends ViewModel {
   setPreflight(key, on) { this._do((P, pd, L) => PodLiveModel.setPreflight(L, key, on)); }
   /** wrap the session and file the hand-off sheet in the daily report; returns the sheet */
   wrap() {
-    return this._do((P, pd, L, at) => {
+    const ho = this._do((P, pd, L, at) => {
       PodLiveModel.wrap(pd, this.clock, L, at);
       const h = PodLiveModel.handoff(P, pd, L, this.clock, { date: this._fx.today(), clockTxt: m => this._fx.clockTxt(m) });
       const d = PodLiveModel.fileHandoff(P, L, this.clock, h, { date: this._fx.today(), dayId: this._ui.liveDay, now: at }); this._ui.liveDay = d.id;
       return h;
     });
+    this._fx.onWrap();
+    return ho;
   }
   /** change the session from a shared panel (problems, check-in, tasks, log): fn(L, P, at) */
   edit(fn) { return this._do((P, pd, L, at) => fn(L, P, at)); }

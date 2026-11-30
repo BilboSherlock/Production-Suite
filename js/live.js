@@ -97,13 +97,14 @@ Views.live = function (root) {
       ldTile(W.Items, `${b.doneN}/${b.totalN}`, photo ? (b.dropN ? `${b.dropN} dropped` : `${pending.length} to go`) : `${fmtEighths(b.pgDone)} of ${fmtEighths(b.pgAll)} pp${b.dropN ? ` · ${b.dropN} dropped` : ''}`, '', ldProgress(b.totalN ? b.doneN / b.totalN * 100 : 0, 'good')),
       ldTile('Shots', b.shotsAll ? `${b.shotsDone}/${b.shotsAll}` : '—', b.shotsAll ? (photo ? 'shot / planned' : 'done / planned') : 'none planned', '', b.shotsAll ? ldProgress(b.shotsDone / b.shotsAll * 100) : null),
       ldTile('Problems', String(b.openIssues), b.crit ? `${b.crit} critical` : b.openIssues ? 'open' : 'all clear', b.crit ? 'bad' : b.openIssues ? 'warn' : ''),
+      ObsDesk.tile(),
       b.nextMark ? ldTile(b.nextMark.label, `in ${dur(b.nextMark.at - now)}`, `at ${ck(b.nextMark.at)}`, b.nextMark.tone) : null,
       h('div', { class: 'ld-actions' },
         h('select', { class: 'inp ld-daysel', 'aria-label': 'Shoot day', onchange: e => vm.selectDay(e.target.value) }, vm.dayOptions.map(o => h('option', { value: o.id, selected: o.selected }, o.label))),
         !started ? h('button', { class: 'btn primary', onclick: () => vm.startDay() }, icon('play', 15), 'Start day') : !ended ? h('button', { class: 'btn', onclick: wrapDay }, icon('check', 15), 'Wrap day') : h('button', { class: 'btn', onclick: () => vm.reopenDay() }, 'Reopen day'),
         h('button', { class: 'btn', onclick: () => ldIssueModal(cx) }, icon('alert', 15), 'Problem'),
         h('button', { class: 'icon-btn', title: 'Big-display mode (full screen)', 'aria-label': 'Big-display mode', onclick: () => ldTV(wrap) }, icon('focus', 17))));
-    const alerts = b.alerts.map(([tone, msg, a]) => [tone, msg, a ? { label: a.label, fn: () => runAlert(a) } : null]);
+    const alerts = [...ObsDesk.alerts(false), ...b.alerts.map(([tone, msg, a]) => [tone, msg, a ? { label: a.label, fn: () => runAlert(a) } : null])];
 
     /* now & next */
     function nowCard(r, title) {
@@ -143,9 +144,12 @@ Views.live = function (root) {
     Object.assign(cx, { P, L: vm.L, date: vm.date, items: vm.issueItems, groups: vm.groups, taskFilter: vm.taskFilter() });
     morph(wrap, [header, ldAlerts(alerts, draw), h('div', { class: 'ld-grid' },
       h('div', { class: 'ld-main' }, nowRow, orderPanel),
-      h('div', { class: 'ld-side' }, ldProblems(cx), ldCheckin(cx), ldTasks(cx), ldActivity(cx)))].filter(Boolean));
+      h('div', { class: 'ld-side' }, ldProblems(cx), ldObs(cx), ldCheckin(cx), ldTasks(cx), ldActivity(cx)))].filter(Boolean));
   }
   const unbind = bindView(vm, draw);
   const unTick = ldTicker(wrap, { redraw: () => vm.refresh(), tick: () => { const e = document.getElementById('ldClockSub'), t = vm.runningText(Date.now()); if (e && t) e.textContent = t; } });
-  return () => { unTick(); unbind(); };
+  /* OBS: recording, streaming and saved files go in the day's activity log */
+  const unObs = ObsDesk.attach({ redraw: () => vm.refresh(), log: (msg, tone) => vm.edit((L, P, at) => LiveModel.log(L, msg, tone === 'crit' ? 'warn' : 'sys', at)),
+    onFile: path => vm.edit((L, P, at) => LiveModel.log(L, `OBS saved ${path}`, 'sys', at)) });
+  return () => { unTick(); unObs(); unbind(); };
 };

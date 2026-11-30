@@ -1,0 +1,51 @@
+/* ===================================================================
+   OBS Studio — the OBS panel and header tile on the live desks, and
+   the connection dialog (js/obs.js). Built on css/design.css tokens.
+   =================================================================== */
+
+/* recording and streaming */
+.obs-outs { display: grid; gap: 6px; margin-bottom: 10px; }
+.obs-out { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 10px; border: 1px solid var(--border); border-radius: var(--r-sm, 6px); background: var(--surface2); min-width: 0; }
+.obs-out .ld-l { min-width: 50px; }
+.obs-out b { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.obs-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--faint, var(--border-strong, var(--border))); flex: none; }
+.obs-out.on { border-color: color-mix(in srgb, var(--danger, #e5484d) 55%, var(--border)); background: color-mix(in srgb, var(--danger, #e5484d) 9%, var(--surface)); }
+.obs-out.on .obs-dot { background: var(--danger, #e5484d); animation: obs-blink 1.2s ease-in-out infinite; }
+.obs-out.paused .obs-dot { background: var(--t-warn, #e8a40c); }
+.obs-out.paused b { color: var(--t-warn, #e8a40c); }
+@keyframes obs-blink { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .obs-out.on .obs-dot { animation: none; } }
+
+/* scenes */
+.obs-scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 5px; margin: 4px 0 10px; }
+.obs-scenes .btn { justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; text-align: center; }
+
+/* audio: one row per input, with a live meter (level bar + peak tick) */
+.obs-aud { display: grid; gap: 4px; margin: 4px 0 10px; }
+.obs-in { display: grid; grid-template-columns: 30px minmax(70px, 120px) minmax(0, 1fr); gap: 8px; align-items: center; }
+.obs-in .icon-btn { width: 28px; height: 28px; }
+.obs-n { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.obs-m { position: relative; height: 10px; border-radius: 2px; background: var(--surface2); border: 1px solid var(--border); overflow: hidden; }
+.obs-lv { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #1e8e54 0 70%, #e8a40c 70% 90%, #e5484d 90%); background-size: var(--obs-w, 100%) 100%; transition: width .06s linear; }
+.obs-pk { position: absolute; top: 0; bottom: 0; width: 2px; left: 0; background: var(--text); opacity: .7; }
+.obs-in.muted .obs-n { color: var(--muted); text-decoration: line-through; }
+.obs-in.muted .obs-lv { filter: grayscale(1); opacity: .45; }
+.obs-in.clip .obs-m { border-color: var(--danger, #e5484d); box-shadow: 0 0 0 1px var(--danger, #e5484d); }
+
+.obs-stats { font-variant-numeric: tabular-nums; margin: 2px 0 8px; }
+.obs-file { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.obs-file .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obs-foot { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 6px; }
+
+/* the header tile */
+.obs-tile .ld-v { font-variant-numeric: tabular-nums; }
+.obs-tile.rec .ld-v::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--danger, #e5484d); margin-right: 8px; vertical-align: 2px; animation: obs-blink 1.2s ease-in-out infinite; }
+
+/* the connection dialog */
+.obs-set { display: grid; gap: 12px; max-width: 520px; }
+.obs-steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; line-height: 1.5; }
+.obs-steps code { font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--surface2); }
+.obs-opts { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; }
+.obs-opt { align-items: flex-start; }
+.obs-opt > span { display: flex; flex-direction: column; gap: 1px; }
+.obs-opt b { font-weight: 600; font-size: 13.5px; }

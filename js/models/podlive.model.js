@@ -227,7 +227,8 @@ const PodLiveModel = {
         sync ? `Sync clap at ${f(sync.time)}` : 'No sync clap marked — sync by audio waveform', ''] : []),
       ...(ch.length > 1 ? ['CHAPTERS (from the recording)', ...ch.map(c => `${PodcastModel.stamp(c.sec)} ${c.title}`), ''] : []),
       ...(clips.length ? ['CLIPS FOR SOCIAL', ...clips.map((c, i) => `${i + 1}. ${f(c.in)}–${f(c.out)} ${c.label}`), ''] : []),
-      ...(marks.length ? ['EDITOR MARKERS', ...marks.map(m => `[${f(m.time)}] ${m.kind && !['marker', 'cam'].includes(m.kind) ? ({ clipIn: 'CLIP IN', clipOut: 'CLIP OUT' }[m.kind] || m.kind.toUpperCase()) + ': ' : ''}${m.label}`), ''] : []),
+      ...(L.obsFiles && L.obsFiles.length ? ['RECORDING FILES (OBS)', ...L.obsFiles.map(x => x.path), ''] : []),
+      ...(marks.length ? ['EDITOR MARKERS', ...(marks.some(m => m.obs) ? ['(OBS recording timecode in brackets)'] : []), ...marks.map(m => `[${f(m.time)}]${m.obs ? ` (OBS ${m.obs})` : ''} ${m.kind && !['marker', 'cam'].includes(m.kind) ? ({ clipIn: 'CLIP IN', clipOut: 'CLIP OUT' }[m.kind] || m.kind.toUpperCase()) + ': ' : ''}${m.label}`), ''] : []),
       ...(pd.sponsors.length ? ['SPONSOR READS', ...pd.sponsors.map(s => `[${s.recorded ? 'RECORDED' : 'NOT RECORDED'}] ${s.name} (${s.slot})${s.code ? ' — code ' + s.code : ''}`), ''] : []),
       ...(issues.length ? ['PROBLEMS', ...issues.map(i => `[${i.tc != null ? f(i.tc) : o.clockTxt(LiveModel.msMin(i.at))}] [${i.sev}] ${i.cat}: ${i.title}${i.status === 'Resolved' ? ' (resolved)' : ''}`)] : [])];
     const media = video ? `Video + audio · ${f(rec)} recorded · ${cams.length} camera${cams.length === 1 ? '' : 's'}` : `Audio · ${f(rec)} recorded`;

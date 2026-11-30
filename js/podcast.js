@@ -759,6 +759,7 @@ function renderPodcastLive(root, P0) {
   const cx = { key: 'pod', itemWord: vm.itemWord, issueCats: vm.issueCats, quickIssues: vm.quickIssues, redraw: () => vm.refresh(), flash: () => vm.refresh(), edit: fn => vm.edit(fn), stamp: () => vm.stamp };
   async function wrapSession() {
     if (!(await confirmBox(`Wrap this session? ${f(vm.clock.elapsedSec)} recorded, ${vm.markers.length} markers. A hand-off sheet goes to the editor and the daily report.`, 'Wrap session', 'Wrap the recording?'))) return;
+    await ObsDesk.stopAndWait();   // OBS saves its file first, so the hand-off sheet can name it
     const ho = vm.wrap(), stat = (l, v) => h('div', { class: 'ld-tile' }, h('span', { class: 'ld-l' }, l), h('b', { class: 'ld-v' }, v));
     modal({ title: 'Session wrapped', wide: true, body: h('div', {}, h('div', { class: 'ld-head' }, stat('Recorded', f(ho.recorded)), stat(`${vm.itemWord}s covered`, `${ho.covered}/${ho.total}`), stat('Markers', String(ho.markers)), ho.clips ? stat('Clips', String(ho.clips)) : null, stat('Problems', String(ho.problems))),
       h('label', { class: 'lbl' }, 'Hand-off sheet for the editor — also saved in the daily report'), h('textarea', { class: 'inp mono', rows: 12, readOnly: true, value: ho.text })),
@@ -787,6 +788,7 @@ function renderPodcastLive(root, P0) {
         : ldTile('Segment', `${curIdx + 1} of ${rundown.length}`, `${st.covered}/${st.active} covered`, '', ldProgress(st.active ? st.covered / st.active * 100 : 0, 'good')),
       video ? ldTile('On camera', vm.curCam ? vm.curCam.split(' · ')[0] : '—', vm.curCam ? vm.curCam.split(' · ').slice(1).join(' · ') || 'live' : `${vm.cameras.length} camera${vm.cameras.length === 1 ? '' : 's'}`) : null,
       ldTile('Markers', String(vm.markers.length), 'for the editor'),
+      ObsDesk.tile(),
       ldTile('Problems', String(openIss.length), openIss.length ? 'open' : 'all clear', openIss.some(i => sevRank(i.sev) >= 2) ? 'bad' : openIss.length ? 'warn' : ''),
       h('div', { class: 'ld-actions' },
         h('button', { class: 'btn big ' + (live ? '' : 'primary rec-btn'), onclick: () => vm.record(), title: 'Record / pause (Space)' }, icon(live ? 'pause' : 'play', 16), live ? 'Pause' : begun ? 'Resume' : 'Record'),
@@ -797,7 +799,7 @@ function renderPodcastLive(root, P0) {
 
     /* alerts */
     const act = { addTime: () => vm.addTime(cur.id), sync: () => vm.sync(), showPreflight: () => { LD.setOpen('pod:preflight', true); draw(); } };
-    const alerts = vm.alerts(st).map(([tone, msg, a]) => [tone, msg, a ? { label: a.label, fn: act[a.cmd] } : null]);
+    const alerts = [...ObsDesk.alerts(vm.clock.running), ...vm.alerts(st).map(([tone, msg, a]) => [tone, msg, a ? { label: a.label, fn: act[a.cmd] } : null])];
 
     /* on air */
     const bullets = (cur.bullets || '').split('\n').filter(Boolean), pr = vm.prompter;
@@ -882,7 +884,7 @@ function renderPodcastLive(root, P0) {
     Object.assign(cx, { P, L, date: vm.date, items: vm.issueItems, groups: vm.groups, taskFilter: vm.taskFilter, itemWord: W, issueCats: vm.issueCats, quickIssues: vm.quickIssues });
     morph(wrap, [header, ldAlerts(alerts, draw), h('div', { class: 'ld-grid' },
       h('div', { class: 'ld-main' }, h('div', { class: 'ld-now-row' }, onAir, upNext), order, hotkeys),
-      h('div', { class: 'ld-side' }, meter, cams, markers, ldProblems(cx), guestP, spons, preflight, ldCheckin(cx), board, ldTasks(cx), ldActivity(cx)))].filter(Boolean));
+      h('div', { class: 'ld-side' }, meter, ldObs(cx), cams, markers, ldProblems(cx), guestP, spons, preflight, ldCheckin(cx), board, ldTasks(cx), ldActivity(cx)))].filter(Boolean));
     vuUpdate();
 
     /* talking points: tick them off as you go (no redraw) */
@@ -932,5 +934,13 @@ function renderPodcastLive(root, P0) {
   const scroll = setInterval(() => { if (PodTimer.autoScroll && PodTimer.scriptPrompter) { const box = $('#podPrompterBox'); if (box) box.scrollTop += PodTimer.scrollSpeed || 1; } }, 40);
   const unbind = bindView(vm, draw);
   const stop = ldTicker(wrap, { redraw: () => PodTimer.running && vm.refresh(), every: 5000 });
-  return () => { stop(); clearInterval(scroll); unsub(); PodMicMeter.stop(); window.removeEventListener('keydown', onKeyDown); unbind(); };
+  /* OBS: its Record / Pause buttons move the desk's clock, its scene cuts are logged as camera switches, its files are kept for the hand-off */
+  const unObs = ObsDesk.attach({
+    redraw: () => vm.refresh(),
+    log: (msg, tone) => vm.edit((L, P, at) => LiveModel.log(L, msg, tone === 'crit' ? 'warn' : 'sys', at)),
+    onRec: st => { if (!OBS.cfg.link || !vm.hasRundown) return; const run = vm.clock.running; if ((st === 'started' || st === 'resumed') && !run) vm.record(); else if ((st === 'paused' || st === 'stopped') && run) vm.record(); },
+    onScene: name => { if (!OBS.cfg.scenes || !vm.isVideo || !vm.clock.running) return; const c = ObsModel.cameraFor(vm.cameras, name); if (c && !vm.curCam.startsWith(c.name)) vm.camSwitch(c.id); },
+    onFile: path => vm.edit((L, P, at) => { L.obsFiles = (L.obsFiles || []).concat({ path, at }); LiveModel.log(L, `OBS saved ${path}`, 'sys', at); }),
+  });
+  return () => { stop(); unObs(); clearInterval(scroll); unsub(); PodMicMeter.stop(); window.removeEventListener('keydown', onKeyDown); unbind(); };
 }

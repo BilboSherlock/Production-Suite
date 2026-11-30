@@ -20,6 +20,11 @@ function paletteCommands(P) {
     add('Customize sections…', 'wand', () => openSettings(P), 'tabs menu features fold settings');
     add(railNarrow() ? 'Expand the side menu' : 'Collapse the side menu', railNarrow() ? 'expand' : 'collapse', toggleRail, 'sidebar rail', modKey + ' \\');
     add('Live collaboration…', 'users', () => Collab.panel(), 'share session invite');
+    add(OBS.ready ? 'OBS Studio: connection settings…' : 'Connect to OBS Studio…', 'broadcast', () => ObsDesk.settings(), 'obs websocket stream record broadcast');
+    if (OBS.ready) {
+      add(OBS.S.rec.active ? 'OBS: stop recording' : 'OBS: start recording', 'broadcast', () => OBS.S.rec.active ? OBS.stopRecord() : OBS.startRecord(), 'obs record');
+      OBS.S.scenes.forEach(n => add(`OBS scene: ${n}`, 'monitor', () => OBS.setScene(n), 'obs switch scene'));
+    }
   } else {
     add('New project…', 'plus', () => newProjectModal(), 'create');
     add('Import a file…', 'upload', () => importProjectModal(), 'open fountain fdx pdf backup');

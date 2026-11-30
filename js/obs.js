@@ -1,0 +1,172 @@
+'use strict';
+/* ===================================================================
+   OBS Studio — VIEW. The app's one connection to OBS (OBS), the OBS
+   panel on every live desk, its settings dialog, and the hooks that
+   let a desk follow OBS (ObsDesk): record / pause / wrap, chapters and
+   timecodes on markers, camera cuts as scene switches, alerts.
+   Rules: js/models/obs.model.js; the connection: js/viewmodels/obs.vm.js.
+   =================================================================== */
+
+const OBS = new ObsLink({ WS: typeof WebSocket !== 'undefined' ? WebSocket : null, storage: localStorage, hash: { sha256: SBC.sha256, b64: SBC.b64 }, page: { protocol: location.protocol } });
+
+/* problems that matter wherever you are in the app */
+OBS.on((k, d) => { if (k === 'note' && d.tone === 'crit') toast(d.msg, true); });
+
+const ObsDesk = {
+  /** marker kinds that become chapters in the recording */
+  CHAPTERS: new Set(['segment', 'marker', 'custom', 'quote', 'tangent']),
+  /** a desk opened: connect if this device is set up to */
+  autoConnect() { if (OBS.cfg.auto && OBS.configured && ['off', 'error'].includes(OBS.S.status) && !OBS.blockedReason) OBS.connect(); },
+
+  /* ---------- the desk follows OBS ---------- */
+  /** the desk's Record / Pause → OBS ('recording' | 'paused') */
+  follow(state) {
+    if (!OBS.ready || !OBS.cfg.link) return;
+    if (state === 'recording') OBS.S.rec.active ? OBS.resumeRecord() : OBS.startRecord();
+    else if (state === 'paused') OBS.pauseRecord();
+  },
+  /** the desk wrapped: stop OBS recording */
+  wrap() { if (OBS.ready && OBS.cfg.link) OBS.stopRecord(); },
+  /** before wrapping: stop OBS and wait (up to 8 s) until it has saved the file → its path, or '' */
+  stopAndWait() {
+    if (!OBS.ready || !OBS.cfg.link || !OBS.S.rec.active) return Promise.resolve('');
+    return new Promise(res => {
+      let done = false; const fin = p => { if (done) return; done = true; off(); clearTimeout(t); res(p || ''); };
+      const off = OBS.on((k, x) => { if (k === 'note' && x.kind === 'file') fin(x.path); else if (k === 'note' && x.kind === 'rec' && x.state === 'stopped') setTimeout(() => fin(''), 300); });
+      const t = setTimeout(() => fin(''), 8000);
+      OBS.stopRecord().then(ok => { if (!ok) fin(''); });
+    });
+  },
+  /** new markers: stamp OBS's timecode on them and add chapters to the recording */
+  markers(list) {
+    if (!OBS.recording) return; const tc = OBS.tc;
+    list.forEach(m => { m.obs = tc; if (OBS.cfg.chapters && ObsDesk.CHAPTERS.has(m.kind)) OBS.chapter(m.label.replace(/^Started: /, '')); });
+  },
+  /** the director cut to a camera: switch OBS to the scene of the same name */
+  cam(c) { if (!OBS.ready || !OBS.cfg.scenes) return; const s = ObsModel.sceneFor(OBS.S.scenes, c.name); if (s && s !== OBS.S.scene) OBS.setScene(s); },
+  /** OBS's alerts in the desk's format; appRecording: the desk's clock is running */
+  alerts(appRecording) {
+    const act = { obsRetry: ['Reconnect', () => OBS.connect()], obsRecord: ['Record in OBS', () => OBS.startRecord()], obsResume: ['Resume OBS', () => OBS.resumeRecord()] };
+    return OBS.alerts({ appRecording: !!appRecording && OBS.cfg.link }).map(([tone, msg, a]) => {
+      const un = a && a.startsWith('obsUnmute:') ? a.slice(10) : null, x = un ? ['Unmute', () => OBS.setMute(un, false)] : act[a];
+      return [tone, msg, x ? { label: x[0], fn: x[1] } : null];
+    });
+  },
+  /** what's worth writing in the desk's activity log */
+  LOGGED: new Set(['rec', 'stream', 'file', 'exit', 'lost', 'back', 'connected', 'error']),
+
+  /* ---------- live numbers, updated in place (no redraw) ---------- */
+  tick() {
+    const S = OBS.S, set = (id, t) => { const e = document.getElementById(id); if (e && e.textContent !== t) e.textContent = t; };
+    set('obsRecTc', S.rec.active ? ObsModel.fmtTc(OBS.recMs()) : 'Not recording');
+    set('obsStrTc', S.stream.active ? ObsModel.fmtTc(OBS.streamMs()) : 'Off air');
+    set('obsTileV', S.rec.active ? ObsModel.fmtTc(OBS.recMs()) : ObsDesk.statusWord());
+    set('obsStats', ObsDesk.statsText());
+  },
+  meters() {
+    document.querySelectorAll('.obs-in[data-in]').forEach(row => {
+      const i = OBS.S.inputs.find(x => x.name === row.dataset.in); if (!i) return;
+      const pct = v => Math.max(0, Math.min(100, (v + 60) / 60 * 100)) + '%';
+      row.querySelector('.obs-lv').style.width = pct(i.db); row.querySelector('.obs-pk').style.left = pct(i.peak);
+      row.classList.toggle('clip', Date.now() - i.clipAt < 1500);
+    });
+  },
+  statusWord() { return { off: 'Not connected', connecting: 'Connecting…', ready: 'Connected', lost: 'Reconnecting…', error: 'Not connected' }[OBS.S.status]; },
+  statsText() {
+    const st = OBS.S.stats, mins = ObsModel.diskMinutes(OBS.S);
+    return [`CPU ${Math.round(st.cpu)}%`, `${st.fps || 0} fps`, `dropped ${st.outputPct}%`, st.renderPct ? `lagged ${st.renderPct}%` : null, `disk ${ObsModel.fmtDisk(st.disk)}${mins != null ? ` (~${mins >= 120 ? Math.round(mins / 60) + ' h' : mins + ' min'})` : ''}`].filter(Boolean).join(' · ');
+  },
+  /** a header tile for a desk */
+  tile() {
+    const S = OBS.S, rec = S.rec.active;
+    if (S.status === 'off' && !OBS.configured) return null;
+    const tone = S.status === 'lost' || S.stream.reconnecting ? 'bad' : rec && !S.rec.paused ? 'bad' : S.status === 'ready' ? 'good' : 'muted';
+    const sub = rec ? (S.rec.paused ? 'paused' : S.stream.active ? 'recording · live' : 'recording') : S.stream.active ? 'streaming' : S.status === 'ready' ? S.scene : S.error ? 'see the OBS panel' : '';
+    return h('div', { class: `ld-tile obs-tile t-${tone}${rec && !S.rec.paused ? ' rec' : ''}`, 'data-key': 'obs-tile' }, h('span', { class: 'ld-l' }, 'OBS'),
+      h('b', { class: 'ld-v mono', id: 'obsTileV' }, rec ? ObsModel.fmtTc(OBS.recMs()) : ObsDesk.statusWord()), sub ? h('span', { class: 'ld-s' }, sub) : null);
+  },
+
+  /**
+   * Hook a desk up: redraw on changes, update numbers in place, and pass what happens in OBS to the desk.
+   * d = { redraw(), log(msg, tone) (activity log), onRec(state) (OBS started / paused / resumed / stopped),
+   *       onScene(name), onFile(path) } → cleanup
+   */
+  attach(d) {
+    ObsDesk.autoConnect();
+    return OBS.on((k, x) => {
+      if (k === 'state') return d.redraw();
+      if (k === 'tick') return ObsDesk.tick();
+      if (k === 'meters') return ObsDesk.meters();
+      if (k !== 'note') return;
+      if (x.kind === 'rec' && d.onRec) d.onRec(x.state);
+      if (x.kind === 'scene' && d.onScene) d.onScene(x.scene);
+      if (x.kind === 'file' && d.onFile) d.onFile(x.path);
+      if (ObsDesk.LOGGED.has(x.kind) && x.kind !== 'file' && d.log) d.log(x.msg, x.tone);
+    });
+  },
+
+  /* ---------- the settings dialog ---------- */
+  settings() {
+    const c = OBS.cfg;
+    const url = h('input', { class: 'inp', value: c.url, placeholder: ObsModel.DEFAULT_URL, spellcheck: false });
+    const pw = h('input', { class: 'inp', type: 'password', value: c.password, placeholder: 'From Show Connect Info in OBS', autocomplete: 'off' });
+    const box = (k, label, hint) => h('label', { class: 'ld-check obs-opt' }, h('input', { type: 'checkbox', checked: !!c[k], 'data-k': k }), h('span', {}, h('b', {}, label), hint ? h('span', { class: 'small muted' }, hint) : null));
+    const opts = h('div', { class: 'obs-opts' },
+      box('remember', 'Remember the password on this device', 'Kept only in this browser or app, never in a project or a backup.'),
+      box('auto', 'Connect when a live desk opens'),
+      box('link', 'Record, pause and wrap together', 'The desk’s Record / Pause / Wrap drive OBS, and OBS’s own buttons move the desk’s clock.'),
+      box('chapters', 'Chapters in the recording', 'Segments and markers become chapters (OBS 30.2 or later, recording to Hybrid MP4). Markers always get the OBS timecode.'),
+      box('scenes', 'Switch scenes with the cameras', 'Cutting to a camera on the desk switches OBS to the scene of the same name, and cuts made in OBS are logged as camera switches.'));
+    const warn = h('p', { class: 'ld-warn small', style: { display: 'none' } });
+    const check = () => { const u = ObsModel.normUrl(url.value), b = u && ObsModel.blocked(u, location.protocol); warn.style.display = !u || b ? '' : 'none'; warn.textContent = !u ? 'That address doesn’t look right — e.g. ws://localhost:4455 or ws://192.168.1.20:4455.' : b ? 'This page is served over https, so the browser won’t let it reach OBS on another computer. Use the StudioBindahh app, or OBS on this computer.' : ''; };
+    url.addEventListener('input', check); check();
+    const save = () => { const patch = { url: url.value || ObsModel.DEFAULT_URL, password: pw.value }; opts.querySelectorAll('input[data-k]').forEach(i => { patch[i.dataset.k] = i.checked; }); OBS.setCfg(patch); };
+    modal({ title: 'Connect to OBS Studio', body: h('div', { class: 'obs-set' },
+      h('ol', { class: 'small muted obs-steps' }, h('li', {}, 'In OBS (28 or later): ', h('b', {}, 'Tools → WebSocket Server Settings'), ', tick ', h('b', {}, 'Enable WebSocket server'), '.'),
+        h('li', {}, 'Click ', h('b', {}, 'Show Connect Info'), ' for the address and password. On the same computer the address is ', h('code', {}, 'ws://localhost:4455'), '.'),
+        h('li', {}, 'From a tablet, use the OBS computer’s network address, and allow port 4455 through its firewall.')),
+      h('div', { class: 'field' }, h('label', { class: 'lbl' }, 'Address'), url), warn,
+      h('div', { class: 'field' }, h('label', { class: 'lbl' }, 'Password'), pw), opts),
+      buttons: [OBS.S.status === 'ready' || OBS.S.status === 'lost' ? { label: 'Disconnect', onClick: () => { OBS.disconnect(); } } : null, { label: 'Save', onClick: save },
+        { label: 'Save & connect', primary: true, onClick: () => { save(); if (!ObsModel.normUrl(url.value)) return false; OBS.connect().then(ok => toast(ok ? 'Connected to OBS' : OBS.S.error || 'Couldn’t connect to OBS', !ok)); } }].filter(Boolean) });
+  },
+};
+
+/**
+ * The OBS panel on a live desk. cx: the desk's shared-panel context (key, redraw).
+ * Connected: recording and streaming with their buttons, scenes, audio with live meters and mute,
+ * performance, and the files OBS saved.
+ */
+function ldObs(cx) {
+  const S = OBS.S, st = S.status, rec = S.rec, ready = st === 'ready';
+  const tone = st === 'lost' || S.stream.reconnecting ? 'bad' : rec.active && !rec.paused ? 'bad' : ready ? 'good' : st === 'error' ? 'warn' : '';
+  const hint = ready ? (rec.active ? `${rec.paused ? 'paused' : 'recording'} · ${S.scene}` : S.stream.active ? `live · ${S.scene}` : S.scene || 'connected') : ObsDesk.statusWord().toLowerCase();
+  const confirmStream = async on => { if (await confirmBox(on ? 'Go live? OBS starts streaming to the service set in its Settings → Stream.' : 'End the stream? Viewers will see it end.', on ? 'Go live' : 'End stream', on ? 'Start streaming' : 'Stop streaming')) on ? OBS.startStream() : OBS.stopStream(); };
+  const body = () => {
+    if (!ready) return [
+      h('p', { class: 'ld-empty' }, st === 'connecting' ? `Connecting to ${OBS.cfg.url}…` : st === 'lost' ? 'The connection dropped. Trying again… (OBS keeps recording on its own.)' : 'Watch and control OBS Studio from the desk: recording, streaming, scenes, mics and dropped frames.'),
+      S.error ? h('p', { class: 'ld-warn small' }, S.error) : null,
+      h('div', { class: 'ld-row' }, st === 'connecting' ? null : h('button', { class: 'btn sm primary', onclick: () => OBS.configured ? OBS.connect() : ObsDesk.settings() }, icon('broadcast', 13), st === 'lost' ? 'Reconnect now' : 'Connect'),
+        h('button', { class: 'btn sm ghost', onclick: () => ObsDesk.settings() }, icon('settings', 13), 'Settings'), st === 'lost' || st === 'connecting' ? h('button', { class: 'btn sm ghost', onclick: () => OBS.disconnect() }, 'Stop') : null)];
+    const aud = OBS.audio;
+    return [
+      h('div', { class: 'obs-outs' },
+        h('div', { class: 'obs-out' + (rec.active ? rec.paused ? ' paused' : ' on' : '') }, h('i', { class: 'obs-dot' }), h('span', { class: 'ld-l' }, 'Record'), h('b', { class: 'mono', id: 'obsRecTc' }, rec.active ? ObsModel.fmtTc(OBS.recMs()) : 'Not recording'),
+          h('span', { class: 'grow' }),
+          rec.active ? h('button', { class: 'btn sm', title: rec.paused ? 'Resume recording in OBS' : 'Pause recording in OBS', onclick: () => rec.paused ? OBS.resumeRecord() : OBS.pauseRecord() }, icon(rec.paused ? 'play' : 'pause', 12)) : null,
+          h('button', { class: 'btn sm' + (rec.active ? ' danger' : ' primary'), onclick: async () => { if (rec.active && !(await confirmBox('Stop recording in OBS? It saves the file.', 'Stop recording', 'Stop OBS recording'))) return; rec.active ? OBS.stopRecord() : OBS.startRecord(); } }, rec.active ? 'Stop' : 'Record')),
+        h('div', { class: 'obs-out' + (S.stream.active ? S.stream.reconnecting ? ' paused' : ' on live' : '') }, h('i', { class: 'obs-dot' }), h('span', { class: 'ld-l' }, 'Stream'), h('b', { class: 'mono', id: 'obsStrTc' }, S.stream.active ? ObsModel.fmtTc(OBS.streamMs()) : 'Off air'),
+          h('span', { class: 'grow' }), h('button', { class: 'btn sm' + (S.stream.active ? ' danger' : ''), onclick: () => confirmStream(!S.stream.active) }, S.stream.active ? 'End' : 'Go live'))),
+      S.scenes.length ? [h('div', { class: 'ld-ctx-l' }, 'Scenes'), h('div', { class: 'obs-scenes' }, S.scenes.map(n => h('button', { class: 'btn sm' + (n === S.scene ? ' primary' : ''), title: n === S.scene ? 'On program now' : 'Switch OBS to this scene', 'aria-pressed': String(n === S.scene), onclick: () => OBS.setScene(n) }, n)))] : null,
+      aud.length ? [h('div', { class: 'ld-ctx-l' }, 'Audio'), h('div', { class: 'obs-aud' }, aud.map(i => h('div', { class: 'obs-in' + (i.muted ? ' muted' : ''), 'data-in': i.name, 'data-key': 'in:' + i.name },
+        h('button', { class: 'icon-btn' + (i.muted ? ' danger' : ''), title: i.muted ? `Unmute ${i.name}` : `Mute ${i.name}`, 'aria-label': i.muted ? `Unmute ${i.name}` : `Mute ${i.name}`, onclick: () => OBS.setMute(i.name, !i.muted) }, icon(i.muted ? 'micoff' : 'mic', 15)),
+        h('span', { class: 'obs-n', title: i.name }, i.name), h('div', { class: 'obs-m' }, h('i', { class: 'obs-lv' }), h('i', { class: 'obs-pk' })))))] : null,
+      h('div', { class: 'ld-meta obs-stats', id: 'obsStats' }, ObsDesk.statsText()),
+      S.files.length ? [h('div', { class: 'ld-ctx-l' }, 'Saved by OBS'), S.files.slice(0, 3).map(f => h('div', { class: 'obs-file' }, h('span', { class: 'mono small', title: f.path }, f.path.split(/[\\/]/).pop()), h('span', { class: 'grow' }), ibtn('copy', 'Copy the file path', () => { navigator.clipboard.writeText(f.path); toast('Path copied'); })))] : null,
+      h('div', { class: 'ld-row obs-foot' }, h('span', { class: 'ld-meta' }, `OBS ${(S.version && S.version.obs) || ''} · ${OBS.cfg.url.replace(/^wss?:\/\//, '')}${OBS.cfg.link ? ' · follows the desk' : ''}`), h('span', { class: 'grow' }),
+        h('button', { class: 'btn sm ghost', onclick: () => ObsDesk.settings() }, icon('settings', 13), 'Settings'))];
+  };
+  const panel = ldPanel(cx.key + ':obs', { title: 'OBS Studio', ico: 'broadcast', tone, open: ready || st === 'lost', hint, count: rec.active ? (rec.paused ? 'II' : 'REC') : S.stream.active ? 'LIVE' : '', body }, cx.redraw);
+  requestAnimationFrame(ObsDesk.meters);
+  return panel;
+}
