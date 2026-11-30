@@ -1,0 +1,82 @@
+/* ===================================================================
+   Live desk — layout. Every live dashboard (shoot day, stage, AV,
+   photo shoot, podcast recording) sits on this frame (js/livedesk.js).
+
+   It adapts to the room it actually has — the desk's own width, not
+   the window's (the project sidebar takes some of a tablet's screen) —
+   with container queries:
+     wide    (≥ 960 px)   now / next and the running order on the left,
+                          the shared panels down the right
+     medium  (640–959)    one column; the shared panels two abreast
+     narrow  (< 640)      one column throughout; tiles two or three a row
+   On top: a command bar (the day, the big action, Problem, Go to, big
+   display), then the status tiles in one even row. On a touch screen
+   the actions that matter mid-take sit in a dock along the bottom.
+   =================================================================== */
+
+.live.ld { container: ld / inline-size; }
+
+/* ---------- command bar and status tiles ---------- */
+/* tiles wrap and every row fills the width (a short last row's tiles grow), so there are never gaps */
+.live.ld .ld-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+.live.ld .ld-head > .ld-tile { flex: 1 1 150px; }
+.live.ld .ld-head > .ld-actions { order: -1; flex: 1 1 100%; margin: 0; justify-content: flex-start; gap: 8px; padding-bottom: 2px; }
+.live.ld .ld-actions > .ld-daysel, .live.ld .ld-actions > .ld-title-sel { margin-right: auto; }
+.live.ld .ld-actions .ld-spacer { flex: 1; }
+.live.ld .ld-tile { min-height: 84px; padding: 10px 14px; border-radius: 8px; position: relative; min-width: 0 !important; overflow: hidden; }
+.live.ld .ld-tile.ld-clock { min-width: 0; }
+.live.ld .ld-tile .ld-s { white-space: nowrap; }
+/* tiles that take you somewhere */
+.live.ld .ld-tile.go { cursor: pointer; transition: border-color .12s, background .12s; }
+.live.ld .ld-tile.go:hover { border-color: var(--accent); }
+.live.ld .ld-tile.go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.live.ld .ld-tile.go::after { content: '›'; position: absolute; right: 10px; top: 8px; color: var(--muted); font-size: 16px; line-height: 1; opacity: .7; }
+
+/* ---------- alerts ---------- */
+.live.ld .ld-alert { text-align: left; border-radius: 6px; padding: 10px 12px; }
+.live.ld .ld-alert > span { min-width: 0; line-height: 1.4; }
+.live.ld .ld-alert .btn { flex: none; }
+.ld-alert > .ico { flex: none !important; }   /* the icon is a span too: it mustn't take half the row */
+
+/* ---------- cards and panels: one look ---------- */
+.live.ld .ld-card, .live.ld .ld-panel { border-radius: 8px; }
+.live.ld .ld-now-row.solo { grid-template-columns: minmax(0, 1fr); }
+.live.ld .ld-idle { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin: -2px 0 10px; border-radius: 6px; background: var(--surface2); color: var(--muted); font-size: 13px; }
+.live.ld .ld-idle b { color: var(--text); font-weight: 600; }
+.live.ld .ld-idle .btn { margin-left: auto; }
+/* the running order is the backbone of the day: always full width in the main column */
+.live.ld .ld-main > .ld-panel { grid-column: 1 / -1 !important; }
+
+/* ---------- the grid ---------- */
+@container ld (min-width: 960px) {
+  .live.ld .ld-grid { grid-template-columns: minmax(0, 1fr) clamp(300px, 32%, 400px); }
+  .live.ld .ld-side { display: flex; flex-direction: column; }
+}
+@container ld (min-width: 960px) and (max-width: 1180px) {
+  .live.ld .ld-now-row:not(.solo) { grid-template-columns: minmax(0, 1fr); }
+}
+@container ld (max-width: 959px) {
+  .live.ld .ld-grid { grid-template-columns: minmax(0, 1fr); }
+  .live.ld .ld-side { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: start; }
+}
+@container ld (max-width: 760px) {
+  .live.ld .ld-now-row, .live.ld .ld-now-row.idle { grid-template-columns: minmax(0, 1fr); }
+  .live.ld .ld-ctx-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .live.ld .ld-ctx-l { padding-top: 0; }
+  .live.ld { --ld-lab: 150px; }
+}
+@container ld (max-width: 639px) {
+  .live.ld .ld-head { gap: 8px; } .live.ld .ld-head > .ld-tile { flex-basis: 128px; }
+  .live.ld .ld-tile { min-height: 72px; padding: 8px 12px; }
+  .live.ld .ld-clock .ld-v { font-size: 28px; }
+  .live.ld .ld-side { grid-template-columns: minmax(0, 1fr); }
+  .live.ld .ld-actions > .ld-daysel { flex: 1 1 100%; max-width: none; margin-right: 0; }
+}
+
+/* ---------- the touch dock: the actions that matter mid-take, always in reach ---------- */
+.ld-dock { display: none; }
+html[data-touch] .live.ld .ld-dock { display: flex; position: sticky; bottom: 0; z-index: 5; gap: 8px; padding: 10px 12px; margin: 4px -6px -14px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(8px); border: 1px solid var(--border); border-radius: 12px 12px 0 0; box-shadow: 0 -6px 20px rgba(0, 0, 0, .18); }
+html[data-touch] .live.ld .ld-dock .btn { flex: 1 1 0; min-height: 52px; justify-content: center; font-size: 15px; font-weight: 600; min-width: 0; }
+html[data-touch] .live.ld .ld-dock .btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live.tv .ld-dock { display: none !important; }

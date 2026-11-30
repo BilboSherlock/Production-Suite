@@ -56,6 +56,9 @@ Views.live = function (root) {
     modal({ title: `Actual times — ${word()} ${r.scene.num}`, body: h('div', { class: 'fx-grid' }, h('div', { class: 'field' }, h('label', { class: 'lbl' }, 'Started'), a), h('div', { class: 'field' }, h('label', { class: 'lbl' }, 'Finished'), b)),
       buttons: [{ label: 'Cancel' }, { label: 'Save', primary: true, onClick: () => { vm.setTimes(r.id, a.value, b.value); } }] });
   }
+  /* the project's pages that matter on the day (Go to) */
+  const goPages = () => [['Call sheet', 'clipboard', 'callsheet'], ['Daily report', 'report', 'dpr'], ['Schedule', 'calendar', 'schedule'], ['Shot list', 'camera', vm.P.mode === 'photo' ? 'photoshots' : 'shots'], ['Take log', 'clipboard', 'takes'], ['Tasks', 'tasks', 'tasks'], ['Cast & crew', 'users', 'people']]
+    .filter(([, , v]) => vm.has(v === 'dpr' ? 'reports' : v));
   const runAlert = a => a.cmd === 'lunchOut' ? vm.lunchOut() : a.cmd === 'defer' ? deferScene(a.id) : null;
   function sceneMenu(e, r) {
     const m = vm.menuFor(r), items = [];
@@ -93,16 +96,17 @@ Views.live = function (root) {
     /* header */
     const header = h('div', { class: 'ld-head' },
       ldClock(ck(now), b.running),
-      ldTile('Schedule', b.status[0], started ? `Wrap ~${ck(fc.wrap)} · plan ${ck(plan.end)}` : `Planned wrap ${ck(plan.end)}`, b.status[1]),
-      ldTile(W.Items, `${b.doneN}/${b.totalN}`, photo ? (b.dropN ? `${b.dropN} dropped` : `${pending.length} to go`) : `${fmtEighths(b.pgDone)} of ${fmtEighths(b.pgAll)} pp${b.dropN ? ` · ${b.dropN} dropped` : ''}`, '', ldProgress(b.totalN ? b.doneN / b.totalN * 100 : 0, 'good')),
-      ldTile('Shots', b.shotsAll ? `${b.shotsDone}/${b.shotsAll}` : '—', b.shotsAll ? (photo ? 'shot / planned' : 'done / planned') : 'none planned', '', b.shotsAll ? ldProgress(b.shotsDone / b.shotsAll * 100) : null),
-      ldTile('Problems', String(b.openIssues), b.crit ? `${b.crit} critical` : b.openIssues ? 'open' : 'all clear', b.crit ? 'bad' : b.openIssues ? 'warn' : ''),
-      ObsDesk.tile(),
+      ldTile('Schedule', b.status[0], started ? `Wrap ~${ck(fc.wrap)} · plan ${ck(plan.end)}` : `Planned wrap ${ck(plan.end)}`, b.status[1], null, ldGo(() => ldFocus('film:order', draw))),
+      ldTile(W.Items, `${b.doneN}/${b.totalN}`, photo ? (b.dropN ? `${b.dropN} dropped` : `${pending.length} to go`) : `${fmtEighths(b.pgDone)} of ${fmtEighths(b.pgAll)} pp${b.dropN ? ` · ${b.dropN} dropped` : ''}`, '', ldProgress(b.totalN ? b.doneN / b.totalN * 100 : 0, 'good'), vm.has('schedule') ? ldGo(() => { location.hash = `#/p/${P.id}/schedule`; }) : {}),
+      ldTile('Shots', b.shotsAll ? `${b.shotsDone}/${b.shotsAll}` : '—', b.shotsAll ? (photo ? 'shot / planned' : 'done / planned') : 'none planned', '', b.shotsAll ? ldProgress(b.shotsDone / b.shotsAll * 100) : null, vm.has(photo ? 'photoshots' : 'shots') ? ldGo(() => { location.hash = `#/p/${P.id}/${photo ? 'photoshots' : 'shots'}`; }) : {}),
+      ldTile('Problems', String(b.openIssues), b.crit ? `${b.crit} critical` : b.openIssues ? 'open' : 'all clear', b.crit ? 'bad' : b.openIssues ? 'warn' : '', null, ldGo(() => ldFocus('film:problems', draw))),
+      ObsDesk.tile(() => ldFocus('film:obs', draw)),
       b.nextMark ? ldTile(b.nextMark.label, `in ${dur(b.nextMark.at - now)}`, `at ${ck(b.nextMark.at)}`, b.nextMark.tone) : null,
       h('div', { class: 'ld-actions' },
         h('select', { class: 'inp ld-daysel', 'aria-label': 'Shoot day', onchange: e => vm.selectDay(e.target.value) }, vm.dayOptions.map(o => h('option', { value: o.id, selected: o.selected }, o.label))),
         !started ? h('button', { class: 'btn primary', onclick: () => vm.startDay() }, icon('play', 15), 'Start day') : !ended ? h('button', { class: 'btn', onclick: wrapDay }, icon('check', 15), 'Wrap day') : h('button', { class: 'btn', onclick: () => vm.reopenDay() }, 'Reopen day'),
         h('button', { class: 'btn', onclick: () => ldIssueModal(cx) }, icon('alert', 15), 'Problem'),
+        h('button', { class: 'btn', 'aria-haspopup': 'menu', onclick: e => ldGoTo(e, P, goPages()) }, icon('right', 15), 'Go to'),
         h('button', { class: 'icon-btn', title: 'Big-display mode (full screen)', 'aria-label': 'Big-display mode', onclick: () => ldTV(wrap) }, icon('focus', 17))));
     const alerts = [...ObsDesk.alerts(false), ...b.alerts.map(([tone, msg, a]) => [tone, msg, a ? { label: a.label, fn: () => runAlert(a) } : null])];
 
@@ -120,10 +124,13 @@ Views.live = function (root) {
         h('div', { class: 'ld-btns' }, h('button', { class: 'btn primary big', onclick: () => vm.completeScene(r.id) }, icon('check', 16), 'Complete'), h('button', { class: 'btn big', onclick: () => addDelay(r.id) }, icon('clock', 15), 'Delay')),
         contextOf(s, true));
     }
-    function nextCard(r) {
+    function nextCard(r, solo) {
       if (!r) return h('div', { class: 'ld-card empty' }, h('span', { class: 'ld-l' }, 'Up next'), h('p', { class: 'muted' }, `No more ${W.items} today.`));
       const s = r.scene, later = pending.filter(x => x !== r);
       return h('div', { class: 'ld-card s-next' + (r.late ? ' late' : ''), 'data-key': 'next-' + r.id },
+        solo ? h('div', { class: 'ld-idle' }, icon(started ? 'pause' : 'clock', 15),
+          started ? h('span', {}, h('b', {}, 'Nothing shooting'), ` — start the next ${W.item.toLowerCase()} when ready.`) : h('span', {}, h('b', {}, `${W.day[0].toUpperCase() + W.day.slice(1)} not started`), ` — call ${ck(plan.call)}, planned wrap ${ck(plan.end)}.`),
+          !started ? h('button', { class: 'btn sm primary', onclick: () => vm.startDay() }, icon('play', 13), 'Start day') : null) : null,
         h('div', { class: 'ld-card-h' }, h('span', { class: 'ld-l' }, 'Up next'), h('span', { class: 'grow' }), h('button', { class: 'icon-btn', title: 'More actions', 'aria-label': 'More actions', onclick: e => sceneMenu(e, r) }, icon('more', 16))),
         h('div', { class: 'ld-title' }, h('b', {}, itemTag(s)), ' ', s.label),
         h('div', { class: 'ld-meta' }, [LocationsModel.placeOf(P, s), `forecast ${ck(r.fs)}${r.late ? ` (planned ${ck(r.start)})` : ''}`, dur(r.dur + r.extra)].filter(Boolean).join(' · ')),
@@ -131,7 +138,9 @@ Views.live = function (root) {
         contextOf(s, !active.length),
         later.length ? h('div', { class: 'ld-later' }, h('span', { class: 'ld-ctx-l' }, 'Then'), later.slice(0, 6).map(x => h('button', { class: 'chip', title: `${x.scene.label} · forecast ${ck(x.fs)}`, onclick: e => sceneMenu(e, x) }, h('b', {}, x.scene.num), ' ', ck(x.fs))), later.length > 6 ? h('span', { class: 'chip' }, `+${later.length - 6}`) : null) : null);
     }
-    const nowRow = h('div', { class: 'ld-now-row' + (active.length ? '' : ' idle') }, active.length ? active.map((r, i) => nowCard(r, active.length > 1 ? (i ? 'Shooting — 2nd unit' : 'Shooting — main unit') : 'Shooting now')) : nowCard(null, 'Shooting now'), nextCard(pending[0]));
+    /* nothing shooting: "up next" takes the whole row, with a line saying so (no empty card) */
+    const nowRow = active.length ? h('div', { class: 'ld-now-row' }, active.map((r, i) => nowCard(r, active.length > 1 ? (i ? 'Shooting — 2nd unit' : 'Shooting — main unit') : 'Shooting now')), nextCard(pending[0]))
+      : h('div', { class: 'ld-now-row solo' }, pending.length ? nextCard(pending[0], true) : nowCard(null, 'Shooting now'));
 
     /* running order */
     const mealBtn = b.lunch === null ? null : b.lunch === 'out' ? h('button', { class: 'btn sm', onclick: () => vm.lunchOut() }, 'Lunch out') : b.lunch === 'in' ? h('button', { class: 'btn sm primary', onclick: () => vm.lunchIn() }, 'Lunch in') : h('span', { class: 'pill' }, `Lunch ${b.lunch}`);
@@ -142,9 +151,18 @@ Views.live = function (root) {
 
     /* shared panels */
     Object.assign(cx, { P, L: vm.L, date: vm.date, items: vm.issueItems, groups: vm.groups, taskFilter: vm.taskFilter() });
+    /* touch dock: finish what's shooting or start the next, log a delay, a problem or a note */
+    const cur = active[0], nx = pending[0];
+    const dock = ldDock([
+      !started ? h('button', { class: 'btn primary', onclick: () => vm.startDay() }, icon('play', 16), h('span', {}, 'Start day'))
+        : cur ? h('button', { class: 'btn primary', onclick: () => vm.completeScene(cur.id) }, icon('check', 16), h('span', {}, `Complete ${itemTag(cur.scene)}`))
+        : nx ? h('button', { class: 'btn primary', onclick: () => vm.startScene(nx.id) }, icon('play', 16), h('span', {}, `Start ${itemTag(nx.scene)}`)) : null,
+      cur ? h('button', { class: 'btn', onclick: () => addDelay(cur.id) }, icon('clock', 16), h('span', {}, 'Delay')) : null,
+      h('button', { class: 'btn', onclick: () => ldIssueModal(cx) }, icon('alert', 16), h('span', {}, 'Problem')),
+      h('button', { class: 'btn', onclick: () => ldFocus('film:log', draw) }, icon('edit', 16), h('span', {}, 'Note'))]);
     morph(wrap, [header, ldAlerts(alerts, draw), h('div', { class: 'ld-grid' },
       h('div', { class: 'ld-main' }, nowRow, orderPanel),
-      h('div', { class: 'ld-side' }, ldProblems(cx), ldObs(cx), ldCheckin(cx), ldTasks(cx), ldActivity(cx)))].filter(Boolean));
+      h('div', { class: 'ld-side' }, ldProblems(cx), ldObs(cx), ldCheckin(cx), ldTasks(cx), ldActivity(cx))), dock].filter(Boolean));
   }
   const unbind = bindView(vm, draw);
   const unTick = ldTicker(wrap, { redraw: () => vm.refresh(), tick: () => { const e = document.getElementById('ldClockSub'), t = vm.runningText(Date.now()); if (e && t) e.textContent = t; } });

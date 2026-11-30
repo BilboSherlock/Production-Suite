@@ -55,7 +55,7 @@ function ldList(key, items, render, { limit = 5, empty = '', cls = 'ld-list' } =
   const all = LD.more.has(key) || items.length <= limit + 1, shown = all ? items : items.slice(0, limit);
   return h('div', { class: cls }, shown.map(render), items.length > limit + 1 ? h('button', { class: 'ld-more', onclick: () => { LD.toggleMore(key); redraw(); } }, all ? 'Show fewer' : `Show all ${items.length}`, h('span', { class: 'ld-chev' + (all ? ' up' : '') }, icon('chev', 13))) : null);
 }
-const ldTile = (label, value, sub = '', tone = '', extra = null, attrs = {}) => h('div', Object.assign({ class: 'ld-tile' + (tone ? ' t-' + tone : '') }, attrs), h('span', { class: 'ld-l' }, label), h('b', { class: 'ld-v' }, value), sub ? h('span', { class: 'ld-s' }, sub) : null, extra);
+const ldTile = (label, value, sub = '', tone = '', extra = null, attrs = {}) => h('div', Object.assign({}, attrs, { class: 'ld-tile' + (tone ? ' t-' + tone : '') + (attrs.onclick ? ' go' : '') }), h('span', { class: 'ld-l' }, label), h('b', { class: 'ld-v' }, value), sub ? h('span', { class: 'ld-s' }, sub) : null, extra);
 /* the clock ticks on its own every second (see ldTicker); ids let it update without a redraw */
 const ldClock = (time, sub) => h('div', { class: 'ld-tile ld-clock' }, h('b', { class: 'ld-v', id: 'ldClock' }, time), h('span', { class: 'ld-s', id: 'ldClockSub' }, sub));
 const ldProgress = (pct, tone = '') => h('div', { class: 'ld-prog' + (tone ? ' t-' + tone : '') }, h('i', { style: { width: Math.max(0, Math.min(100, pct)) + '%' } }));
@@ -161,6 +161,26 @@ function ldActivity(cx) {
     tools: cx.toReport ? [h('button', { class: 'btn sm ghost', title: 'Copy the log into the daily report notes', onclick: () => { cx.toReport(); toast('Activity log added to the daily report'); } }, 'To report')] : null,
     body: () => [note, ldList(cx.key + ':log', L.log, row, { limit: 8, cls: 'ld-list ld-log' }, cx.redraw)] }, cx.redraw);
 }
+
+/* ---------- getting around ---------- */
+/** open a panel and bring it into view (unfolding it if the screen had folded it), then put the cursor in its quick-add box */
+function ldFocus(key, redraw) {
+  LD.setOpen(key, true); redraw();
+  requestAnimationFrame(() => {
+    const p = document.querySelector(`.ld-panel[data-key="p-${CSS.escape(key)}"]`); if (!p) return;
+    if (p.classList.contains('fit-folded')) { const b = p.querySelector('.ld-pt'); if (b) b.click(); }
+    requestAnimationFrame(() => { p.scrollIntoView({ block: 'center', behavior: 'smooth' }); const q = p.querySelector('.ld-quick'); if (q && !document.documentElement.dataset.touch) q.focus({ preventScroll: true }); });
+  });
+}
+/** a tile that takes you somewhere when tapped */
+const ldGo = fn => ({ role: 'button', tabindex: 0, onclick: fn, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } } });
+/** the "Go to" menu: the project's other pages that matter on the day, and the OBS remote. pages: [[label, icon, view]] */
+function ldGoTo(e, P, pages) {
+  menu(e.currentTarget, [...pages.map(([label, ico, view, pre]) => ({ label, icon: ico, onClick: () => { if (pre) pre(); location.hash = `#/p/${P.id}/${view}`; } })),
+    { sep: true }, { label: 'OBS remote', icon: 'broadcast', onClick: () => { location.hash = '#/obs'; } }]);
+}
+/** the touch dock: big buttons along the bottom for the actions that matter mid-take (shown on touch screens) */
+const ldDock = btns => h('div', { class: 'ld-dock', 'data-key': 'dock', role: 'toolbar', 'aria-label': 'Quick actions' }, btns.filter(Boolean));
 
 /* ---------- the frame ---------- */
 /* full-screen big-display mode, shared by every suite */

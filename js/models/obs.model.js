@@ -42,6 +42,17 @@ const ObsModel = (() => {
     if (!m || (m[3] && +m[3] > 65535)) return '';
     return `${m[1].toLowerCase()}://${m[2].toLowerCase()}:${m[3] || 4455}`;
   }
+  /**
+   * OBS's Show Connect Info QR code: 'obsws://192.168.1.20:4455/password' (no password part when
+   * authentication is off) → { url, password }, or null when it isn't one.
+   */
+  function parseConnect(text) {
+    const m = String(text || '').trim().match(/^obsws:\/\/(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::(\d{1,5}))?(?:\/(.*))?$/i);
+    if (!m) return null;
+    const url = normUrl(`ws://${m[1]}:${m[2] || 4455}`); if (!url) return null;
+    let password = m[3] || ''; try { password = decodeURIComponent(password); } catch (e) { }
+    return { url, password };
+  }
   const hostOf = url => (url.match(/^wss?:\/\/(\[[^\]]+\]|[^:/]+)/i) || [])[1] || '';
   const isLocal = url => /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/i.test(hostOf(url));
   /**
@@ -71,7 +82,7 @@ const ObsModel = (() => {
   /* ---------- state ---------- */
   const blank = () => ({ status: 'off', error: '', version: null, scene: '', preview: '', scenes: [], inputs: [],
     rec: { active: false, paused: false, ms: 0, at: 0, bytes: 0, bAt: 0, rate: 0, path: '' }, stream: { active: false, reconnecting: false, ms: 0, at: 0, congestion: 0 },
-    stats: { cpu: 0, mem: 0, fps: 0, disk: null, renderPct: 0, outputPct: 0, samples: [] }, files: [], noChapters: false, connectedAt: 0 });
+    stats: { cpu: 0, mem: 0, fps: 0, disk: null, renderPct: 0, outputPct: 0, samples: [] }, video: null, files: [], noChapters: false, connectedAt: 0 });
   /** keep what was learned, forget the live readings (on a new connection) */
   function reset(S) { const keep = { files: S.files }; Object.assign(S, blank(), keep); return S; }
   /** OBS lists scenes bottom first (sceneIndex 0 is the bottom of its Scenes dock) → names, top first */
@@ -100,6 +111,7 @@ const ObsModel = (() => {
       Object.assign(r, { active: !!d.outputActive, paused: !!d.outputPaused, ms: d.outputDuration || 0, at: now, bytes, bAt: now }); if (!r.active) r.rate = r.bAt = 0;
     } else if (type === 'GetStreamStatus') Object.assign(S.stream, { active: !!d.outputActive, reconnecting: !!d.outputReconnecting, ms: d.outputDuration || 0, at: now, congestion: d.outputCongestion || 0 });
     else if (type === 'GetStats') stats(S, d, now);
+    else if (type === 'GetVideoSettings') S.video = { fps: d.fpsDenominator ? d.fpsNumerator / d.fpsDenominator : 0, w: d.baseWidth || 0, h: d.baseHeight || 0 };
   }
   /** performance, with dropped frames worked out over the last ~10 seconds */
   function stats(S, d, now) {
@@ -159,7 +171,7 @@ const ObsModel = (() => {
       const i = inputOf(S, m.inputName); if (!i) return;
       const ch = m.inputLevelsMul || []; let mag = 0, pk = 0;
       ch.forEach(c => { mag = Math.max(mag, c[0] || 0); pk = Math.max(pk, c[1] || 0); });
-      i.metered = ch.length > 0; i.db = toDb(mag); i.peak = toDb(pk);
+      i.metered = ch.length > 0; i.db = toDb(mag); i.peak = toDb(pk); i.zero = ch.length > 0 && mag === 0;
       if (i.db > -50) i.loudAt = now;
       if (i.peak > -1) i.clipAt = now;
     });
@@ -206,6 +218,6 @@ const ObsModel = (() => {
   /** a signature of what the panel draws, so it is redrawn only when that changes (not on every reading) */
   const shape = (S, al) => JSON.stringify([S.status, S.error, S.scene, S.scenes, S.inputs.map(i => [i.name, i.muted, i.metered]), S.rec.active, S.rec.paused, S.stream.active, S.stream.reconnecting, S.files.length, S.noChapters, al]);
 
-  return { OP, SUB, SUBS, DEFAULT_URL, CLOSE, normUrl, hostOf, isLocal, blocked, auth, identify, request, blank, reset, sceneNames, fmtTc, fmtDisk, recMs, streamMs, diskMinutes,
+  return { OP, SUB, SUBS, DEFAULT_URL, CLOSE, normUrl, parseConnect, hostOf, isLocal, blocked, auth, identify, request, blank, reset, sceneNames, fmtTc, fmtDisk, recMs, streamMs, diskMinutes,
     onResponse, onEvent, toDb, audio, alerts, sceneFor, cameraFor, chapterName, shape };
 })();

@@ -67,6 +67,21 @@ const Native = (() => {
     const D = android('SBDevice'); if (!D || !D.scan) return null;
     try { return await D.scan({ port }); } catch (e) { return { error: e.message || 'Couldn’t search this network' }; }
   }
+  /** scan a QR code with the camera → its text, '' when cancelled, or null when the app can't (a browser) */
+  async function scanQr() {
+    const D = android('SBDevice'); if (!D || !D.scanQr) return null;
+    try { return (await D.scanQr()).text || ''; } catch (e) { if (e && e.code === 'CANCELLED') return ''; throw e; }
+  }
+  /** may the app show notifications? Asks once (Android 13+) → true / false, or null in a browser */
+  async function alertPermission() {
+    const D = android('SBDevice'); if (!D || !D.alertPermission) return null;
+    try { return !!(await D.alertPermission()).granted; } catch (e) { return false; }
+  }
+  /** a buzz, and a notification when notify (e.g. the app is in the background) → true when the app did it */
+  function alert(title, body, { tag = 'obs', notify = false, buzz = true } = {}) {
+    const D = android('SBDevice'); if (!D || !D.alert) return false;
+    quiet(D.alert({ title, body, tag, notify, buzz })); return true;
+  }
   /** colour the strips behind the system bars like the app's top bar, with icons that stay readable */
   function bars() {
     const D = android('SBDevice'); if (!D) return;
@@ -257,5 +272,5 @@ const Native = (() => {
     }
     autoCheck();
   }
-  return { kind, save, printPage, active: () => !!kind(), version, checkNow, autoCheck, init, keepAwake, fullscreen, bars, lanScan, RELEASES, _readInfo: readInfo };
+  return { kind, save, printPage, active: () => !!kind(), version, checkNow, autoCheck, init, keepAwake, fullscreen, bars, lanScan, scanQr, alertPermission, alert, RELEASES, _readInfo: readInfo };
 })();

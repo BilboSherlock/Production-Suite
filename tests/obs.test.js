@@ -155,3 +155,78 @@ test('obs link: waking up, a dead link, and finding OBS on the network', async (
   eq(await ObsLink.probe(PWS, 'ws://192.168.1.20:4455'), { url: 'ws://192.168.1.20:4455', password: true, ws: '5.5.0' });
   eq([await ObsLink.probe(PWS, 'ws://192.168.1.21:4455'), await ObsLink.probe(PWS, 'ws://192.168.1.22:4455')], [null, null]);
 });
+
+test('obs: connect QR code (obsws://)', () => {
+  eq(ObsModel.parseConnect('obsws://192.168.1.20:4455/Ab3xYz'), { url: 'ws://192.168.1.20:4455', password: 'Ab3xYz' });
+  eq(ObsModel.parseConnect('obsws://edit-pc.local:4460'), { url: 'ws://edit-pc.local:4460', password: '' });
+  eq(ObsModel.parseConnect(' obsws://10.0.0.5/p%40ss '), { url: 'ws://10.0.0.5:4455', password: 'p@ss' });
+  eq([ObsModel.parseConnect('https://obsproject.com'), ObsModel.parseConnect(''), ObsModel.parseConnect('obsws://bad host/x')], [null, null, null]);
+});
+
+test('obs watch: black, flat, frozen and dropping-out pictures', () => {
+  const S = ObsModel.blank(); S.status = 'ready'; S.rec.active = true;
+  const W = ObsWatch.blank(); ObsWatch.reset(W, 0);
+  const keys = (now, o) => ObsWatch.alerts(W, S, now, Object.assign({ picture: true }, o)).map(a => a[0] + ' ' + a[2]);
+  const live = { luma: 0.4, spread: 0.2, diff: 0.01, scene: 'Wide' }, black = { luma: 0.01, spread: 0.005, diff: 0.3, scene: 'Wide' };
+  for (let t = 0; t <= 5000; t += 1000) ObsWatch.frame(W, live, t);
+  eq(keys(5000), [], 'a moving picture is fine');
+  for (let t = 6000; t <= 9000; t += 1000) ObsWatch.frame(W, black, t);
+  eq(keys(9000), ['crit v:black'], 'black for 3 s');
+  /* short blackouts: dropouts */
+  ObsWatch.frame(W, live, 10000); ObsWatch.frame(W, black, 11000); ObsWatch.frame(W, live, 12000);
+  eq(keys(12000), [], 'one short blackout (the long one was black, not a dropout)');
+  ObsWatch.frame(W, black, 13000); ObsWatch.frame(W, live, 14000);
+  eq(keys(14000), ['warn v:drops'], 'two short blackouts in 30 s');
+  /* frozen: the same picture for 8 s, unless the scene is meant to be still; a cut counts as movement */
+  const W2 = ObsWatch.reset(ObsWatch.blank(), 0), frozen = { luma: 0.4, spread: 0.2, diff: 0.0001, scene: 'Wide' };
+  ObsWatch.frame(W2, live, 0); for (let t = 1000; t <= 9000; t += 1000) ObsWatch.frame(W2, frozen, t);
+  const k2 = (now, o) => ObsWatch.alerts(W2, S, now, Object.assign({ picture: true }, o)).map(a => a[0] + ' ' + a[2]);
+  eq(k2(9000), ['warn v:frozen']); eq(k2(9000, { still: ['Wide'] }), []);
+  for (let t = 10000; t <= 21000; t += 1000) ObsWatch.frame(W2, frozen, t);
+  eq(k2(21000), ['crit v:frozen'], 'frozen 20 s is critical');
+  ObsWatch.frame(W2, Object.assign({}, frozen, { scene: 'Close' }), 22000); eq(k2(22000), [], 'cutting to another scene');
+  /* flat colour, stale pictures, and off air */
+  const W3 = ObsWatch.reset(ObsWatch.blank(), 0), flat = { luma: 0.3, spread: 0.002, diff: 0.05, scene: 'Cam' };
+  for (let t = 0; t <= 5000; t += 1000) ObsWatch.frame(W3, flat, t);
+  eq(ObsWatch.alerts(W3, S, 5000, { picture: true }).map(a => a[2]), ['v:flat']);
+  eq(ObsWatch.alerts(W3, S, 12000, { picture: true }), [], 'no snapshots for a while: say nothing about the picture');
+  S.rec.active = false; eq(ObsWatch.alerts(W3, S, 5000, { picture: true }).map(a => a[0]), ['tip'], 'off air: a tip, not an alarm');
+});
+
+test('obs watch: no sound, quiet mics, cutting out, slow frame rate', () => {
+  const S = ObsModel.blank(); S.status = 'ready'; S.rec.active = true;
+  const mic = { name: 'Host', mic: true, metered: true, muted: false, db: -100, peak: -100, zero: false }, desk = { name: 'Desk', mic: false, metered: true, muted: false, db: -100, peak: -100, zero: false };
+  S.inputs = [mic, desk];
+  const run = (W, from, to, f) => { for (let t = from; t <= to; t += 50) { f(t); ObsWatch.audio(W, S.inputs, t); } };
+  /* nothing at all for 10 s */
+  let W = ObsWatch.reset(ObsWatch.blank(), 0);
+  run(W, 0, 11000, () => { mic.db = -95; desk.db = -100; });
+  eq(ObsWatch.alerts(W, S, 11000).map(a => a[2]), ['a:none']);
+  /* talking, but low: peaks around -38 dB */
+  W = ObsWatch.reset(ObsWatch.blank(), 0);
+  run(W, 0, 21000, t => { mic.db = t % 1000 < 500 ? -38 : -56; desk.db = -20; });
+  eq(ObsWatch.alerts(W, S, 21000).map(a => a[2]), ['a:quiet:Host']);
+  /* healthy levels: nothing */
+  W = ObsWatch.reset(ObsWatch.blank(), 0);
+  run(W, 0, 21000, t => { mic.db = t % 1000 < 500 ? -18 : -55; mic.zero = false; });
+  eq(ObsWatch.alerts(W, S, 21000), []);
+  /* sound that drops straight to digital silence, three times */
+  W = ObsWatch.reset(ObsWatch.blank(), 0);
+  run(W, 0, 12000, t => { const cut = [3000, 6000, 9000].some(c => t >= c && t < c + 300); mic.zero = cut; mic.db = cut ? -100 : -20; });
+  eq(ObsWatch.alerts(W, S, 12000).map(a => a[2]), ['a:cut:Host']);
+  /* a muted mic going silent is not a cut */
+  W = ObsWatch.reset(ObsWatch.blank(), 0); mic.muted = true;
+  run(W, 0, 12000, t => { const cut = [3000, 6000, 9000].some(c => t >= c && t < c + 300); mic.zero = cut; mic.db = cut ? -100 : -20; });
+  eq(W.a.Host.cuts.length, 0); mic.muted = false;
+  /* frame rate */
+  S.video = { fps: 30 }; S.stats.fps = 24;
+  eq(ObsWatch.alerts(ObsWatch.reset(ObsWatch.blank(), 0), S, 0).map(a => a[2]), ['v:slow']);
+});
+
+test('obs watch: measuring a snapshot', () => {
+  const px = (n, f) => { const a = new Uint8ClampedArray(n * 4); for (let i = 0; i < n; i++) { const v = f(i); a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = v; a[i * 4 + 3] = 255; } return a; };
+  const black = ObsWatch.measure(px(100, () => 0));
+  eq([black.luma, black.spread, black.diff], [0, 0, null]);
+  const grey = ObsWatch.measure(px(100, i => i % 2 ? 255 : 0), black.grid);
+  eq([Math.round(grey.luma * 100), Math.round(grey.spread * 100), Math.round(grey.diff * 100)], [50, 50, 50]);
+});

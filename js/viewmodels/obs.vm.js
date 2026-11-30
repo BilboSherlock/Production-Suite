@@ -25,13 +25,15 @@ class ObsLink {
    */
   constructor(deps = {}) {
     this._d = Object.assign({ now: () => Date.now(), timers: { setTimeout: (f, t) => setTimeout(f, t), clearTimeout: t => clearTimeout(t), setInterval: (f, t) => setInterval(f, t), clearInterval: t => clearInterval(t) }, page: { protocol: 'http:' } }, deps);
-    this.S = ObsModel.blank();
+    this.S = ObsModel.blank(); this.W = ObsWatch.blank();   // W: the feed monitor (js/models/obswatch.model.js)
     this._subs = new Set(); this._pending = new Map(); this._seq = 0; this._ws = null; this._poll = 0; this._retry = 0; this._tries = 0; this._manual = false; this._shape = ''; this._miss = 0;
     this.cfg = this._load();
   }
 
   /* ---------- settings (this device only) ---------- */
-  static get DEFAULTS() { return { url: ObsModel.DEFAULT_URL, password: '', remember: false, auto: true, link: true, chapters: true, scenes: true }; }
+  /** watch: monitor the picture and sound; notify: tell this device (vibrate, and a notification when the app is in the background);
+      sound: beep too; still: scenes that are meant to be still (never called frozen) */
+  static get DEFAULTS() { return { url: ObsModel.DEFAULT_URL, password: '', remember: false, auto: true, link: true, chapters: true, scenes: true, watch: true, notify: true, sound: false, still: [] }; }
   _load() { try { return Object.assign(ObsLink.DEFAULTS, JSON.parse(this._d.storage.getItem('sb-obs') || '{}')); } catch (e) { return ObsLink.DEFAULTS; } }
   /** save settings; the password is kept only when "remember" is on, otherwise just for this visit */
   setCfg(patch) {
@@ -46,7 +48,7 @@ class ObsLink {
   /* ---------- listeners ---------- */
   on(fn) { this._subs.add(fn); return () => this._subs.delete(fn); }
   _emit(kind, data) { this._subs.forEach(f => { try { f(kind, data); } catch (e) { console.error(e); } }); }
-  _changed() { const al = this.alerts(); const s = ObsModel.shape(this.S, al); if (s !== this._shape) { this._shape = s; this._emit('state'); } else this._emit('tick'); }
+  _changed() { const al = [...this.alerts(), ...this.watchAlerts().map(a => [a[0], a[2]])]; const s = ObsModel.shape(this.S, al); if (s !== this._shape) { this._shape = s; this._emit('state'); } else this._emit('tick'); }
 
   /* ---------- what the desk reads ---------- */
   get ready() { return this.S.status === 'ready'; }
@@ -177,7 +179,7 @@ class ObsLink {
     }
   }
   async _ready() {
-    const S = this.S, was = S.status; S.status = 'ready'; S.error = ''; S.connectedAt = this._d.now(); this._tries = 0;
+    const S = this.S, was = S.status; S.status = 'ready'; S.error = ''; S.connectedAt = this._d.now(); this._tries = 0; ObsWatch.reset(this.W, this._d.now());
     if (was === 'lost') this._emit('note', { kind: 'back', msg: 'Reconnected to OBS' });
     this._finish(true);
     await this.refresh();
@@ -187,7 +189,7 @@ class ObsLink {
   }
   _event(type, data) {
     const notes = ObsModel.onEvent(this.S, type, data, this._d.now());
-    if (type === 'InputVolumeMeters') return this._emit('meters');
+    if (type === 'InputVolumeMeters') { ObsWatch.audio(this.W, this.S.inputs, this._d.now()); return this._emit('meters'); }
     notes.forEach(n => { if (n.kind === 'refresh') this._refreshLists(); else this._emit('note', n); });
     if (type === 'RecordStateChanged' || type === 'StreamStateChanged') this.read();
     this._changed();
@@ -205,9 +207,24 @@ class ObsLink {
     });
   }
   _try(type, data) { return this.call(type, data).catch(() => null); }
+  /**
+   * A snapshot of a scene or source as an image (OBS draws it at that width) → a data: URL, or null.
+   * The program by default; quality 1–100.
+   */
+  async snapshot(source, width = 640, quality = 70) {
+    const name = source || this.S.scene; if (!name) return null;
+    const r = await this._try('GetSourceScreenshot', { sourceName: name, imageFormat: 'jpg', imageWidth: Math.round(width), imageCompressionQuality: quality });
+    return r && r.imageData || null;
+  }
+  /** what the feed monitor is flagging now (ObsWatch.alerts) */
+  watchAlerts() { return this.cfg.watch ? ObsWatch.alerts(this.W, this.S, this._d.now(), { still: this.cfg.still, picture: true }) : []; }
+  /** a measured snapshot of the program (ObsWatch.frame), from the view */
+  frame(f) { if (!this.ready) return; ObsWatch.frame(this.W, Object.assign({ scene: this.S.scene }, f), this._d.now()); this._changed(); }
+  /** mark the scene as still or not (a still scene is never called frozen) */
+  setStill(scene, on) { const l = new Set(this.cfg.still || []); on ? l.add(scene) : l.delete(scene); this.setCfg({ still: [...l] }); }
   /** everything, after connecting */
   async refresh() {
-    await Promise.all([this._try('GetVersion'), this._refreshLists(true)]);
+    await Promise.all([this._try('GetVersion'), this._try('GetVideoSettings'), this._refreshLists(true)]);
     await this.read();
   }
   async _refreshLists(quiet) {

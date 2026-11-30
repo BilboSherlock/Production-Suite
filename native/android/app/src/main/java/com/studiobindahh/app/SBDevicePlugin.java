@@ -1,6 +1,14 @@
 package com.studiobindahh.app;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.content.Context;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
@@ -12,6 +20,8 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -29,10 +39,16 @@ import java.util.concurrent.TimeUnit;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import com.google.mlkit.vision.barcode.common.Barcode;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
 
 /**
  * What an installed app can do that a web page cannot:
@@ -44,8 +60,14 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  *   scan({ port })           find computers on this Wi-Fi with that port open (OBS's WebSocket server)
  *                            → { ip, prefix, hosts: [{ ip, name }] }. A web page can't do this: it
  *                            doesn't know its own address, and it can't try 254 addresses quickly.
+ *   scanQr()                 scan a QR code (OBS's Show Connect Info) → { text }. Google's scanner from
+ *                            Play services: it needs no camera permission and adds nothing to the APK.
+ *   alertPermission()        ask once to show notifications (Android 13+) → { granted }
+ *   alert({ title, body, tag, notify, buzz })
+ *                            tell the person something went wrong: a buzz, and (notify) a notification
+ *                            that opens the app — for when the tablet is in a pocket or another app
  */
-@CapacitorPlugin(name = "SBDevice")
+@CapacitorPlugin(name = "SBDevice", permissions = { @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }) })
 public class SBDevicePlugin extends Plugin {
 
     @PluginMethod
@@ -143,6 +165,62 @@ public class SBDevicePlugin extends Plugin {
             JSObject out = new JSObject(); out.put("ip", ip(self)); out.put("prefix", prefix); out.put("hosts", hosts);
             call.resolve(out);
         }, "sb-scan").start();
+    }
+
+    @PluginMethod
+    public void scanQr(PluginCall call) {
+        Activity a = getActivity(); if (a == null) { call.reject("No window"); return; }
+        GmsBarcodeScannerOptions o = new GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build();
+        GmsBarcodeScanning.getClient(a, o).startScan()
+            .addOnSuccessListener(b -> { JSObject r = new JSObject(); r.put("text", b.getRawValue() == null ? "" : b.getRawValue()); call.resolve(r); })
+            .addOnCanceledListener(() -> call.reject("Cancelled", "CANCELLED"))
+            .addOnFailureListener(e -> call.reject("Couldn’t open the scanner: " + e.getMessage(), "FAILED"));
+    }
+
+    private static final String CHANNEL = "obs-alerts";
+
+    @PluginMethod
+    public void alertPermission(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED) { granted(call); return; }
+        requestPermissionForAlias("notifications", call, "alertPermDone");
+    }
+    @PermissionCallback
+    private void alertPermDone(PluginCall call) { granted(call); }
+    private void granted(PluginCall call) {
+        JSObject r = new JSObject(); r.put("granted", NotificationManagerCompat.from(getContext()).areNotificationsEnabled()); call.resolve(r);
+    }
+
+    @PluginMethod
+    public void alert(PluginCall call) {
+        Context c = getContext();
+        if (Boolean.TRUE.equals(call.getBoolean("buzz", true))) {
+            Vibrator v = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null && v.hasVibrator()) v.vibrate(VibrationEffect.createWaveform(new long[]{ 0, 180, 120, 180 }, -1));
+        }
+        if (Boolean.TRUE.equals(call.getBoolean("notify", false)) && NotificationManagerCompat.from(c).areNotificationsEnabled()) {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26 && nm != null && nm.getNotificationChannel(CHANNEL) == null) {
+                NotificationChannel ch = new NotificationChannel(CHANNEL, "OBS alerts", NotificationManager.IMPORTANCE_HIGH);
+                ch.setDescription("Problems the app spots in OBS's picture and sound while recording or streaming");
+                ch.enableVibration(true);
+                nm.createNotificationChannel(ch);
+            }
+            Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+            if (open != null) open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi = open == null ? null : PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            String tag = call.getString("tag", "obs");
+            NotificationCompat.Builder b = new NotificationCompat.Builder(c, CHANNEL)
+                .setSmallIcon(android.R.drawable.stat_notify_error)
+                .setContentTitle(call.getString("title", "OBS"))
+                .setContentText(call.getString("body", ""))
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(call.getString("body", "")))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setAutoCancel(true);
+            if (pi != null) b.setContentIntent(pi);
+            try { NotificationManagerCompat.from(c).notify(tag, 1, b.build()); } catch (SecurityException e) { /* permission withdrawn */ }
+        }
+        call.resolve();
     }
 
     private interface Job { void run(Activity a); }

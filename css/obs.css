@@ -84,3 +84,33 @@
 .obs-hits { display: flex; flex-wrap: wrap; gap: 6px; }
 .obs-hits .btn { min-height: 36px; }
 .obsr-body .obs-foot { display: none; }   /* the header above already shows the address and Connection */
+
+/* ---------- the live program picture ---------- */
+.obs-view { position: relative; margin: 0 0 10px; border-radius: 8px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; border: 1px solid var(--border); }
+.obs-view.warn { border-color: var(--t-warn, #e8a40c); box-shadow: 0 0 0 1px var(--t-warn, #e8a40c); }
+.obs-view.bad { border-color: var(--danger, #e5484d); box-shadow: 0 0 0 2px var(--danger, #e5484d); }
+.obs-pgm { display: block; width: 100%; height: 100%; object-fit: contain; }
+.obs-pgm:not([src]), .obs-pgm[src=""] { visibility: hidden; }
+.obs-cap { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 18px 8px 6px; font-size: 12px; color: #fff;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .72)); }
+.obs-cap b { font-weight: 600; min-width: 0; }
+.obs-tag { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; padding: 2px 6px; border-radius: 4px; background: rgba(255, 255, 255, .18); flex: none; }
+.obs-tag.on { background: var(--danger, #e5484d); }
+.obs-watch { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 2px 7px; border-radius: 99px; background: rgba(30, 142, 84, .85); flex: none; }
+.obs-watch.bad { background: var(--danger, #e5484d); }
+.obs-still { font: inherit; font-size: 11.5px; color: #fff; padding: 3px 8px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .45); background: transparent; cursor: pointer; flex: none; min-height: 26px; }
+.obs-still.on { background: rgba(255, 255, 255, .9); color: #111; border-color: transparent; }
+html[data-touch] .obs-still { min-height: 32px; padding: 4px 11px; }
+.obs-opt-h { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+
+/* the remote: picture and scenes beside the outputs and mixer on a wide screen, stacked when narrow */
+.obsr { max-width: 1280px; }
+.obsr-body .ld-alerts { margin-bottom: 14px; }
+.obsr-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 18px; align-items: start; }
+.obsr-grid .obs-outs { grid-template-columns: minmax(0, 1fr); }
+.obsr-a > .ld-ctx-l:first-child, .obsr-b > .ld-ctx-l:first-child { margin-top: 0; }
+.obsr-grid .obs-view { margin-bottom: 4px; }
+@media (max-width: 900px) { .obsr-grid { grid-template-columns: minmax(0, 1fr); } .obsr-grid .obs-outs { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); } }
+/* in a desk's side column the picture is small: the monitor badge shows just its icon (its title says the rest) */
+.ld-side .obs-watch { font-size: 0; gap: 0; padding: 4px 5px; }
+.ld-side .obs-cap b { flex: 1 1 auto; }
