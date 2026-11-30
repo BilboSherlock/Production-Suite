@@ -121,7 +121,7 @@ Views.stage = function (root) {
       h('label', { class: 'row small' }, h('input', { type: 'checkbox', checked: !!plan.snap, onchange: e => vm.setPlan('snap', e.target.checked) }), 'Snap to grid'),
       h('label', { class: 'row small', title: 'Stage or set width' }, 'W', h('input', { class: 'inp', type: 'number', min: 2, max: 200, value: plan.w || 12, style: { width: '64px', padding: '3px 6px' }, onchange: e => vm.setPlan('w', e.target.value) })),
       h('label', { class: 'row small', title: 'Stage or set depth' }, 'D', h('input', { class: 'inp', type: 'number', min: 2, max: 200, value: plan.d || 8, style: { width: '64px', padding: '3px 6px' }, onchange: e => vm.setPlan('d', e.target.value) })),
-      h('select', { class: 'inp', style: { width: 'auto', padding: '3px 6px' }, onchange: e => vm.setPlan('unit', e.target.value) }, StageModel.UNITS.map(u => h('option', { selected: u === (plan.unit || 'm') }, u))), h('span', { class: 'grow' }),
+      h('select', { class: 'inp', title: 'Units', style: { width: 'auto', flex: 'none', minWidth: '64px', padding: '3px 6px' }, onchange: e => vm.setPlan('unit', e.target.value) }, StageModel.UNITS.map(u => h('option', { selected: u === (plan.unit || 'm') }, u))), h('span', { class: 'grow' }),
       h('button', { class: 'btn primary', id: 'playBtn', onclick: play }, icon('play', 15), playing ? 'Stop' : 'Play'),
       h('button', { class: 'btn', onclick: printPlan }, icon('print', 15), 'Print'),
       h('button', { class: 'btn danger', onclick: async () => { if (await confirmBox(`Delete “${plan.name}”?`)) { stopPlayback(); vm.removePlan(); } } }, icon('trash', 15))]);

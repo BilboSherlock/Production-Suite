@@ -15,6 +15,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { keys } from './keys.mjs';
 
 const N = join(dirname(fileURLToPath(import.meta.url)), '..'), ROOT = join(N, '..');
@@ -72,7 +73,9 @@ if (doAndroid) {
   if (!existsSync(apk)) throw new Error('The signed APK is missing (is the key in ' + K.dir + '?): ' + apk);
   const name = `StudioBindahh-${version}.apk`; copyFileSync(apk, join(out, name)); assets.push(name);
   const [a, b, c] = version.split('.').map(Number);
-  writeFileSync(join(out, 'android.json'), JSON.stringify({ version, versionCode: a * 10000 + b * 100 + c, notes, url: DL + name }, null, 2));
+  /* sha256 and size let the app check the download before Android's installer sees it (SBUpdatePlugin) */
+  const bytes = readFileSync(join(out, name)), sha256 = createHash('sha256').update(bytes).digest('hex');
+  writeFileSync(join(out, 'android.json'), JSON.stringify({ version, versionCode: a * 10000 + b * 100 + c, notes, url: DL + name, sha256, size: bytes.length }, null, 2));
   assets.push('android.json');
 }
 step(`Built ${tag} in ${out}`); assets.forEach(a => console.log('  ' + a));

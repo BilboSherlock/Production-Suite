@@ -197,7 +197,7 @@ Views.selects = function (root) {
       else if (/^[0-5]$/.test(e.key)) vm.setRating(id, +e.key); else if (/^p$/i.test(e.key)) vm.toggleFlag(id, 'pick'); else if (/^x$/i.test(e.key)) vm.toggleFlag(id, 'reject'); else if (/^u$/i.test(e.key)) vm.setFlag(id, ''); else return;
       e.preventDefault(); e.stopPropagation();
     };
-    document.body.append(ov); ov.addEventListener('click', e => { if (e.target === ov) close(); }); document.addEventListener('keydown', key, true); render();
+    ov._close = close; document.body.append(ov); ov.addEventListener('click', e => { if (e.target === ov) close(); }); document.addEventListener('keydown', key, true); render();
     closeLightbox = close;
   }
   let closeLightbox = () => {};

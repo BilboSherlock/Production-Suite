@@ -175,13 +175,14 @@ The same app also runs as an installed **Windows program** (Tauri) and an **Andr
 - **Printing**: on Windows it prints as before. On Android it uses the Android print service (a printer, or *Save as PDF*).
 - **Live collaboration**: the apps can **join** a session. **Hosting** still needs the PC server (`Start StudioBindahh.bat`).
 - **Google Drive sync** is not available inside the apps: Google does not allow its sign-in inside installed apps. Use folder sync (Windows), or Backup and Import.
+- **On the tablet** (Android): the screen stays on during live desks, presentations and table reads; presentations and the live TV view go truly full screen; the status and navigation bars take the app's colours and never cover it, and the page shrinks above the on-screen keyboard; the **Back** button closes a menu, dialog or presentation first, then steps back through pages, and on the projects home sends the app to the background (nothing reloads when you return).
 - **Updates** are built in — see below.
 
 ### Updating the installed apps
 
-Both apps check for a new version once a day when they start (and on **Settings → Device → Check for updates**). When there is one they show what changed and offer **Update now**:
-- **Windows** downloads the signed update, closes, installs it and opens again.
-- **Android** downloads the new APK and opens Android's installer. You confirm it, and the app updates in place.
+Both apps check for a new version every time they open (and when they come back after a few hours, or on **Settings → Device → Check for updates**). When there is one they show what changed:
+- **Windows** offers **Update now**: it downloads the signed update, closes, installs it and opens again.
+- **Android** downloads the update in the background on Wi-Fi (on mobile data it asks first, showing the size), resuming a broken download and retrying a dropped one, then offers **Install now** and opens Android's installer; you confirm it and the app updates in place. Before the installer sees it, the app checks the file: it must come from this project's GitHub releases, match the published SHA-256, be this app, be the expected newer version, and be signed with the same key as the installed app. The first time, Android asks you to allow StudioBindahh to install apps; the update carries on by itself when you come back. *Later* waits until the app is next opened, and nothing interrupts a live session or a presentation.
 - Projects stay where they are. As always, a *Back up all* before a big update does no harm.
 
 **Shipping an update** is one command in `native/`, once your changes are committed:

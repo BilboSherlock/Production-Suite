@@ -42,4 +42,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- updates: open the installer for a downloaded StudioBindahh update -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- updates: wait for Wi-Fi (an unmetered network) before downloading one on its own -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 </manifest>

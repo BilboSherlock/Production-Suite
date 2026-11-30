@@ -11,7 +11,7 @@ function setTheme(t) {
 }
 const themeChoice = () => { try { return localStorage.getItem('sb-theme') || 'auto'; } catch (e) { return 'auto'; } };
 function toggleTheme() { setTheme(effectiveTheme() === 'dark' ? 'light' : 'dark'); }
-function syncThemeColor() { const m = document.getElementById('themeColor'); if (m) m.content = effectiveTheme() === 'dark' ? '#15171b' : '#ffffff'; }
+function syncThemeColor() { const m = document.getElementById('themeColor'); if (m) m.content = effectiveTheme() === 'dark' ? '#15171b' : '#ffffff'; if (typeof Native === 'object') Native.bars(); }
 /* accent colour: one of ACCENTS, kept on this device (css/design.css holds each one's light and dark shades) */
 const ACCENTS = [['indigo', 'Indigo', '#4f5bd5'], ['violet', 'Violet', '#7c4dff'], ['teal', 'Teal', '#0f8f86'], ['ember', 'Ember', '#d9541e'], ['rose', 'Rose', '#d6336c'], ['amber', 'Amber', '#b7791f'], ['graphite', 'Graphite', '#4b5563']];
 const accentChoice = () => { try { return localStorage.getItem('sb-accent') || 'indigo'; } catch (e) { return 'indigo'; } };
@@ -285,7 +285,7 @@ document.addEventListener('keydown', e => {
 addEventListener('pagehide', () => Store.flush(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') Store.flush(true); });
 (async function boot() {
-  await Store.init(); await Contacts.load(); await Inventory.load(); await loadPrefs(); applyTerms(null); Device.init(); if (typeof Native === 'object') Native.autoCheck();
+  await Store.init(); await Contacts.load(); await Inventory.load(); await loadPrefs(); applyTerms(null); Device.init(); if (typeof Native === 'object') Native.init();
   Router.render();
   Sync.init();
 })();

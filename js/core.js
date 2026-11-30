@@ -809,6 +809,7 @@ const Device = {
   _awake: new Set(), _lock: null,
   async awake(reason, on) {
     if (on) Device._awake.add(reason); else Device._awake.delete(reason);
+    if (typeof Native === 'object' && Native.keepAwake(Device._awake.size > 0)) return;   // the Android app keeps the screen on itself
     if (!('wakeLock' in navigator)) return;
     try {
       if (Device._awake.size && !Device._lock && document.visibilityState === 'visible') {

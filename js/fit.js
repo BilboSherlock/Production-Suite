@@ -641,6 +641,16 @@ const Fit = (() => {
     el.classList.add('tb-tight'); if (wrapped(el)) el.classList.add('tb-tighter');
   }
 
+  /* ---------- the top bar: while it is wider than the screen it gives up its least needed parts, a step at a time
+     (the breadcrumb, then the search box's text, then button labels and the save text, then the format and region chips) ---------- */
+  const TB = ['tbq1', 'tbq2', 'tbq3', 'tbq4'];
+  function topbar() {
+    const t = document.getElementById('topbar'); if (!t) return;
+    t.classList.remove(...TB);
+    t.querySelectorAll(':scope > .btn').forEach(b => { if (!b.title && b.querySelector('.ico')) b.title = textOf(b); });
+    for (const c of TB) { if (t.scrollWidth <= t.clientWidth + 1) break; t.classList.add(c); }
+  }
+
   /* ---------- the rail ---------- */
   function rail() {
     const r = document.getElementById('rail'); if (!r) return;
@@ -653,7 +663,7 @@ const Fit = (() => {
   function tables() { return [...document.querySelectorAll('#app table.tbl, body > .overlay table.tbl')]; }
   function run(only) {
     busy = true;
-    try { if (!only) { try { folds(); } catch (err) { console.error('fit', err); } } (only ? [only] : tables()).forEach(t => { try { apply(t); } catch (err) { console.error('fit', err); } }); if (!only) { [...lists(), ...autoLists()].forEach(c => { try { list(c); } catch (err) { console.error('fit', err); } }); document.querySelectorAll('[data-fit-accordion], #main .live.ld').forEach(accordion); [...document.querySelectorAll(SECTIONED), ...autoSections()].forEach(d => { try { sections(d); } catch (err) { console.error('fit', err); } }); document.querySelectorAll('#app .toolbar, #app .page-h').forEach(toolbar); rail(); } hints(); }
+    try { if (!only) { try { folds(); } catch (err) { console.error('fit', err); } } (only ? [only] : tables()).forEach(t => { try { apply(t); } catch (err) { console.error('fit', err); } }); if (!only) { [...lists(), ...autoLists()].forEach(c => { try { list(c); } catch (err) { console.error('fit', err); } }); document.querySelectorAll('[data-fit-accordion], #main .live.ld').forEach(accordion); [...document.querySelectorAll(SECTIONED), ...autoSections()].forEach(d => { try { sections(d); } catch (err) { console.error('fit', err); } }); document.querySelectorAll('#app .toolbar, #app .page-h').forEach(toolbar); rail(); topbar(); } hints(); }
     finally { if (mo) mo.takeRecords(); busy = false; refoldNow = false; }
     watchView();
   }

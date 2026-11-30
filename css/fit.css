@@ -230,6 +230,18 @@ html[data-touch] .strip { padding: 7px 10px; }
 .sched-pool { width: 300px; }
 .zone { padding: 5px; }
 
+/* ---------- the top bar, a step at a time while it is too wide (js/fit.js topbar) ---------- */
+#topbar.tbq1 .crumb { display: none; }
+#topbar.tbq1 .cmdk-trigger { min-width: 0; flex: 0 0 auto; width: 40px; padding: 0; justify-content: center; }
+#topbar.tbq1 .cmdk-trigger .ct, #topbar.tbq1 .cmdk-trigger .kbd { display: none; }
+#topbar.tbq2 > .btn.sm:has(.ico) { font-size: 0; gap: 0; padding-left: 10px; padding-right: 10px; }
+#topbar.tbq2 > .btn.sm .pill, #topbar.tbq2 .collab-av i { font-size: 11px; }
+#topbar.tbq2 #savestate { font-size: 0; gap: 0; }
+#topbar.tbq3 .region-chip, #topbar.tbq3 > .pill { display: none; }
+#topbar.tbq3 .ep-switch { max-width: 160px; }
+#topbar.tbq4 .ptitle { min-width: 80px; max-width: 28vw; }
+#topbar.tbq4 .ep-switch { max-width: 120px; }
+
 /* ---------- toolbars that would wrap: labels fold into icons (titles keep the names) ---------- */
 .tb-tight > .btn:has(.ico), .tb-tight > a.btn:has(.ico) { font-size: 0; gap: 0; padding-left: 9px; padding-right: 9px; }
 .tb-tight > .btn:has(.ico) .pill { font-size: 11px; margin-left: 4px; }
@@ -430,6 +442,9 @@ html[data-touch] :is(.castchip > button, .chip > button, button.x, .swatches but
   content: ''; position: absolute; top: min(0px, calc((100% - var(--tap)) / 2)); bottom: min(0px, calc((100% - var(--tap)) / 2));
   left: min(0px, calc((100% - var(--tap)) / 2)); right: min(0px, calc((100% - var(--tap)) / 2)); }
 html[data-touch] .fit-dots { gap: 8px; }
+/* chips and open section headers that are tapped, not just read */
+html[data-touch] .lchip { min-height: 32px; }
+html[data-touch] .fit-secs > .fit-sec { min-height: 40px; }
 html[data-touch] .fit-dot { width: 12px; height: 12px; }
 
 /* ---------- portrait fixes ---------- */

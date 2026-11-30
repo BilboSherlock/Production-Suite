@@ -166,6 +166,7 @@ function ldActivity(cx) {
 /* full-screen big-display mode, shared by every suite */
 function ldTV(wrap) {
   UI.liveTV = !UI.liveTV; wrap.classList.toggle('tv', UI.liveTV);
+  if (typeof Native === 'object' && Native.fullscreen(UI.liveTV)) return;   // the Android app hides the system bars itself (its WebView has no Fullscreen API)
   if (UI.liveTV && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => { });
   else if (!UI.liveTV && document.fullscreenElement) document.exitFullscreen();
 }
