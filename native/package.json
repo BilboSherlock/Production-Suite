@@ -1,7 +1,7 @@
 {
   "name": "studiobindahh-native",
   "private": true,
-  "version": "1.9.0",
+  "version": "1.14.0",
   "description": "StudioBindahh as a Windows program (Tauri) and an Android tablet app (Capacitor). The app itself lives one folder up; these are only the shells.",
   "scripts": {
     "web": "node scripts/build-web.mjs",
