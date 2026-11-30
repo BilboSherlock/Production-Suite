@@ -66,6 +66,8 @@ function openSettings(P) {
 /* the device this copy of the app is laid out for (stored per device, not per project) */
 function deviceSection() {
   const vm = new DeviceVM(), box = h('div', { class: 'dev-sec' });
+  const verEl = h('b', { class: 'small' }, 'StudioBindahh');
+  if (typeof Native === 'object' && Native.active()) Native.version().then(v => { if (v) verEl.textContent = 'StudioBindahh ' + v; });
   const seg = (label, opts, val, set) => h('div', { class: 'row', style: { gap: '10px', flexWrap: 'wrap' } }, h('span', { class: 'small muted' }, label), h('div', { class: 'seg' }, opts.map(([k, l]) => h('button', { class: val === k ? 'on' : '', onclick: () => set(k) }, l))));
   box._unbind = bindView(vm, () => {
     const cur = vm.profile;
@@ -78,6 +80,8 @@ function deviceSection() {
       h('div', { class: 'small muted', style: { margin: '8px 0 4px' } }, vm.inUse(innerWidth, innerHeight)),
       seg('Touch targets', [['auto', 'Follow device'], ['on', 'Always large'], ['off', 'Always compact']], vm.mode, k => vm.setMode(k)),
       seg('Long tables & lists', [['scroll', 'Scroll'], ['page', 'Pages']], vm.lists, k => vm.setLists(k)),
+      typeof Native === 'object' && Native.active() ? h('div', { class: 'row', style: { gap: '10px', flexWrap: 'wrap', marginTop: '6px' } }, h('span', { class: 'small muted' }, 'App'), verEl,
+        h('button', { class: 'btn sm', onclick: () => Native.checkNow(true) }, icon('download', 13), 'Check for updates')) : null,
       h('div', { class: 'small muted', style: { margin: '4px 0 0' } }, vm.lists === 'page' ? 'Long tables and lists show a screenful at a time, with ‹ › to turn pages.' : 'Long tables and lists scroll by touch or wheel inside the screen, with no scrollbar — their edges fade where there is more. Short ones still fit or page.')]);
   });
   return box;

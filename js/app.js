@@ -228,7 +228,7 @@ document.addEventListener('keydown', e => {
 addEventListener('pagehide', () => Store.flush(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') Store.flush(true); });
 (async function boot() {
-  await Store.init(); await Contacts.load(); await Inventory.load(); await loadPrefs(); applyTerms(null); Device.init();
+  await Store.init(); await Contacts.load(); await Inventory.load(); await loadPrefs(); applyTerms(null); Device.init(); if (typeof Native === 'object') Native.autoCheck();
   Router.render();
   Sync.init();
 })();

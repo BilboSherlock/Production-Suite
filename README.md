@@ -156,6 +156,7 @@ The same app also runs as an installed **Windows program** (Tauri) and an **Andr
 | Windows: try it | `npm run desktop` | opens the app in its own window |
 | Windows: installer | `npm run desktop:build` | `native/src-tauri/target/release/bundle/nsis/StudioBindahh_1.8.0_x64-setup.exe` |
 | Android: test build | `npm run android:build` | `native/android/app/build/outputs/apk/debug/app-debug.apk` |
+| Both, for an update | `npm run release -- patch --notes "…" --publish` | see *Updating the installed apps* |
 | Android: in Android Studio | `npm run android:open` | run it on the tablet over USB, or build a signed release |
 
 **Put it on the tablet:** copy `app-debug.apk` to the tablet and open it (allow *install unknown apps* for your file manager once), or connect it by USB with debugging on and run `adb install -r app-debug.apk`. For a release build, use *Build → Generate Signed App Bundle / APK* in Android Studio and keep the key safe: updates must be signed with the same key.
@@ -166,7 +167,30 @@ The same app also runs as an installed **Windows program** (Tauri) and an **Andr
 - **Printing**: on Windows it prints as before. On Android it uses the Android print service (a printer, or *Save as PDF*).
 - **Live collaboration**: the apps can **join** a session. **Hosting** still needs the PC server (`Start StudioBindahh.bat`).
 - **Google Drive sync** is not available inside the apps: Google does not allow its sign-in inside installed apps. Use folder sync (Windows), or Backup and Import.
-- **Updates**: rebuild and reinstall. The browser version updates itself as before.
+- **Updates** are built in — see below.
+
+### Updating the installed apps
+
+Both apps check for a new version once a day when they start (and on **Settings → Device → Check for updates**). When there is one they show what changed and offer **Update now**:
+- **Windows** downloads the signed update, closes, installs it and opens again.
+- **Android** downloads the new APK and opens Android's installer. You confirm it, and the app updates in place.
+- Projects stay where they are. As always, a *Back up all* before a big update does no harm.
+
+**Shipping an update** is one command in `native/`, once your changes are committed:
+
+```
+npm run release -- patch --notes "What changed" --publish
+```
+
+This works out the next version (`patch` 1.9.0 → 1.9.1, `minor` → 1.10.0, `major` → 2.0.0, or give an exact `1.9.3`). It then:
+1. builds and signs the Windows installer and the Android APK;
+2. commits and pushes the version bump;
+3. publishes them as a GitHub release, which is where the apps look.
+
+Without `--publish` it is a dry run: it builds everything into `native/release/v…/` and nothing leaves the PC.
+
+**The signing keys** live in `%USERPROFILE%\.studiobindahh\keys`, outside the repository (made by `npm run keys`). **Back up that folder.** Windows only accepts updates signed with that key, and Android only updates an app signed with the same key. Without it, the installed apps would have to be uninstalled and reinstalled, which loses the data stored in them. Every Android build is signed with it, so even a test APK you install can be updated later.
+
 
 ## Google Drive sync
 

@@ -1,5 +1,14 @@
 apply plugin: 'com.android.application'
 
+// The version comes from native/package.json (one place for Windows and Android):
+// 1.9.0 → versionName "1.9.0", versionCode 10900. Android only installs a higher versionCode.
+def sbVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def sbCode = { v -> def p = v.tokenize('.-')*.toInteger(); p[0] * 10000 + p[1] * 100 + p[2] }(sbVersion)
+// Updates must be signed with the same key as the installed app. The key lives outside the
+// repository (see native/scripts/keys.mjs); every build — debug too — is signed with it when present.
+def sbKeys = file("${System.getProperty('user.home')}/.studiobindahh/keys/keys.json")
+def sbK = sbKeys.exists() ? new groovy.json.JsonSlurper().parse(sbKeys) : null
+
 android {
     namespace "com.studiobindahh.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -7,8 +16,8 @@ android {
         applicationId "com.studiobindahh.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode sbCode
+        versionName sbVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +25,22 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        studiobindahh {
+            if (sbK) {
+                storeFile file("${System.getProperty('user.home')}/.studiobindahh/keys/android-release.jks")
+                storePassword sbK.storePassword
+                keyAlias sbK.alias
+                keyPassword sbK.storePassword
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (sbK) signingConfig signingConfigs.studiobindahh
+        }
         release {
+            if (sbK) signingConfig signingConfigs.studiobindahh
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

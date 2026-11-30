@@ -1181,3 +1181,8 @@ tr.inv-clash td { background: #fdeaea; }
 .inv-bar.clash { background: var(--danger); outline: 2px solid #8a1c1c; }
 @media (max-width: 800px) { .inv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .inv-form .btn[hidden] { display: none; }
+
+/* app update progress (Windows / Android apps) */
+.upd-bar { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; margin-top: 12px; }
+.upd-bar i { display: block; height: 100%; width: 3%; background: var(--accent); transition: width .2s; }
+.upd-bar[hidden] { display: none; }
