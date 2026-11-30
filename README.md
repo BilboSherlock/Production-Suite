@@ -145,6 +145,29 @@ Everything is saved privately in your browser (IndexedDB). Use **Backup**, or tu
 - **Tab folding** (Settings, or *Customize tabs* inside a project; global or per project): related sections share one menu entry with sub-tabs across the top — **Visualize** (storyboard, shot list, lookbook, blocking), **Breakdown** (breakdown, props & wardrobe, locations, gear), **Schedule**, **People**, **On set**, and more. Choose Off, Balanced or Compact, or fold hubs one by one.
 - **Adapts to the format** — sections that make no sense for a format are hidden (no photo tabs in a film, no shot list or script supervisor on a stage play), and groups change with the format: on a stage play, Blocking & cues joins *Rehearsal & show*, Visualize becomes *Design*; on a photo shoot, it is *Look & lighting*, *Shoot day* and *Talent & crew*.
 
+## Windows program and Android tablet app
+
+The same app also runs as an installed **Windows program** (Tauri) and an **Android app** (Capacitor). The shells live in `native/`; the app itself is not copied by hand, so every change here reaches both.
+
+**One-time setup** (already done on this PC): Node.js 20+, Rust with Visual Studio C++ build tools (Windows program), JDK 17 and the Android SDK (Android app). Then in `native/`, run `npm install`.
+
+| | Command (in `native/`) | Result |
+|---|---|---|
+| Windows: try it | `npm run desktop` | opens the app in its own window |
+| Windows: installer | `npm run desktop:build` | `native/src-tauri/target/release/bundle/nsis/StudioBindahh_1.8.0_x64-setup.exe` |
+| Android: test build | `npm run android:build` | `native/android/app/build/outputs/apk/debug/app-debug.apk` |
+| Android: in Android Studio | `npm run android:open` | run it on the tablet over USB, or build a signed release |
+
+**Put it on the tablet:** copy `app-debug.apk` to the tablet and open it (allow *install unknown apps* for your file manager once), or connect it by USB with debugging on and run `adb install -r app-debug.apk`. For a release build, use *Build → Generate Signed App Bundle / APK* in Android Studio and keep the key safe: updates must be signed with the same key.
+
+**What is different in the apps**
+- **Your data is separate** from the browser copies, as with any other way of opening it. Move projects in with *Back up all* → *Import*.
+- **Saving a file** (backups, CSV, exports) opens a real *Save as…* dialog on Windows; on Android it opens the share sheet, so you can save to Files or Drive, email it, and so on.
+- **Printing**: on Windows it prints as before. On Android it uses the Android print service (a printer, or *Save as PDF*).
+- **Live collaboration**: the apps can **join** a session. **Hosting** still needs the PC server (`Start StudioBindahh.bat`).
+- **Google Drive sync** is not available inside the apps: Google does not allow its sign-in inside installed apps. Use folder sync (Windows), or Backup and Import.
+- **Updates**: rebuild and reinstall. The browser version updates itself as before.
+
 ## Google Drive sync
 
 Sync → *Connect Google Drive*. Projects are saved as checked `.studiobindahh` files in a **StudioBindahh** folder in your Drive; open StudioBindahh on another device, connect with the same Google account, and they appear. Edits are sent a few seconds after you stop typing (and when you leave the app), and other devices pick them up within half a minute or as soon as they are opened. StudioBindahh asks only for the *drive.file* permission, so it can see the files it made and nothing else in your Drive.
@@ -196,7 +219,7 @@ Sync → *Connect Google Drive*. Projects are saved as checked `.studiobindahh` 
 `js/script.js` + `js/models/script.model.js` + `js/viewmodels/script.vm.js` · `js/cards.js` + `js/models/cards.model.js` + `js/viewmodels/cards.vm.js` · `js/breakdown.js` + `js/models/breakdown.model.js` + `js/viewmodels/breakdown.vm.js` (`js/elements.js` keeps the older tagging names) · `js/tags.js` · `js/shots.js` + `js/models/shots.model.js` + `js/viewmodels/shots.vm.js` · `js/sbrender.js` · `js/sbstudio.js` · `js/boards.js` + `js/models/boards.model.js` + `js/viewmodels/boards.vm.js` · `js/lookbook.js` + `js/models/lookbook.model.js` + `js/viewmodels/lookbook.vm.js` · `js/items.js` + `js/models/items.model.js` + `js/viewmodels/items.vm.js` (props & wardrobe) · `js/pitch.js` + `js/models/pitch.model.js` + `js/viewmodels/pitch.vm.js` ·
 `js/schedule.js` + `js/models/schedule.model.js` + `js/viewmodels/schedule.vm.js` + `js/models/callsheet.model.js` + `js/viewmodels/callsheet.vm.js` · `js/people.js` · `js/locations.js` + `js/models/locations.model.js` + `js/viewmodels/locations.vm.js` · `js/profiles.js` + `js/models/people.model.js` + `js/viewmodels/people.vm.js` (cast & crew) · `js/casting.js` + `js/models/casting.model.js` + `js/viewmodels/casting.vm.js` · `js/contacts.js` + `js/models/contacts.model.js` + `js/viewmodels/contacts.vm.js` · `js/inventory.js` + `js/models/inventory.model.js` + `js/viewmodels/inventory.vm.js` (owned gear, bookings, upgrades) · `js/budget.js` + `js/budget2.js` + `js/models/budget.model.js` + `js/viewmodels/budget.vm.js` (`js/fin.js` keeps the older names) · `js/tasks.js` + `js/models/tasks.model.js` + `js/viewmodels/tasks.vm.js` · `js/reports.js` + `js/models/reports.model.js` + `js/viewmodels/reports.vm.js` · `js/dpr.js` + `js/models/dpr.model.js` + `js/viewmodels/dpr.vm.js` · `js/overview.js` + `js/models/overview.model.js` + `js/viewmodels/overview.vm.js` · `js/series.js` + `js/models/series.model.js` + `js/viewmodels/series.vm.js` ·
 `js/stage.js` + `js/models/stage.model.js` + `js/viewmodels/stage.vm.js` · `js/takes.js` + `js/models/takes.model.js` + `js/viewmodels/takes.vm.js` · `js/lined.js` + `js/models/lined.model.js` + `js/viewmodels/lined.vm.js` · `js/livedesk.js` · `js/live.js` + `js/models/live.model.js` + `js/viewmodels/live.vm.js` · `js/photo.js` (Setups & looks with `js/models/setups.model.js` + `js/viewmodels/setups.vm.js`; Photo shot list with `js/models/photoshots.model.js` + `js/viewmodels/photoshots.vm.js`; Shoot brief with `js/models/brief.model.js` + `js/viewmodels/brief.vm.js`) · `js/photo2.js` (Run of show with `js/models/runofshow.model.js` + `js/viewmodels/runofshow.vm.js`; Selects with `js/models/selects.model.js` + `js/viewmodels/selects.vm.js`; Gear & rentals with `js/models/gear.model.js` + `js/viewmodels/gear.vm.js`; Releases & permits with `js/models/releases.model.js` + `js/viewmodels/releases.vm.js`) · `js/podcast.js` + `js/models/podcast.model.js` + `js/viewmodels/podcast.vm.js` + `js/models/podlive.model.js` + `js/viewmodels/podlive.vm.js` · `js/pdfimport.js` · `js/search.js` + `js/models/search.model.js` + `js/viewmodels/search.vm.js` · `js/settings.js` + `js/models/settings.model.js` + `js/viewmodels/settings.vm.js` · `js/region.js` + `js/models/region.model.js` + `js/viewmodels/region.vm.js` · `js/sync.js` + `js/gdrive.js` + `js/models/sync.model.js` (sync: Google Drive or a folder) ·
-`js/crypto.js` · `js/diff.js` · `js/collabcore.js` · `js/collabnet.js` · `js/collab.js` · `js/home.js` + `js/models/home.model.js` + `js/viewmodels/home.vm.js` (projects home, new project, import) · `js/models/savefile.model.js` (the .studiobindahh backup format) · `js/app.js` (router, sample projects, boot)
+`js/native.js` (Windows / Android app bridge; shells in `native/`) · `js/crypto.js` · `js/diff.js` · `js/collabcore.js` · `js/collabnet.js` · `js/collab.js` · `js/home.js` + `js/models/home.model.js` + `js/viewmodels/home.vm.js` (projects home, new project, import) · `js/models/savefile.model.js` (the .studiobindahh backup format) · `js/app.js` (router, sample projects, boot)
 `tests/` (automated tests)
 
 ## Architecture (MVVM)

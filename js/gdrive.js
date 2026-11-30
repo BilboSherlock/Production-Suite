@@ -26,8 +26,8 @@ const DriveSync = (() => {
 
   const clientId = () => (localStorage.getItem(K.client) || GOOGLE_CLIENT_ID || '').trim();
   const local = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-  const supported = () => typeof fetch === 'function' && (location.protocol === 'https:' || (location.protocol === 'http:' && local()));
-  const why = () => `Google only allows sign-in from a secure (https://) address or from localhost on this computer. This copy is open at ${location.origin}. See README → Google Drive sync for ways to open it securely on a tablet.`;
+  const supported = () => typeof fetch === 'function' && !(typeof Native === 'object' && Native.active()) && (location.protocol === 'https:' || (location.protocol === 'http:' && local()));
+  const why = () => typeof Native === 'object' && Native.active() ? 'Google does not allow its sign-in inside installed apps like this one. To sync through Drive, open StudioBindahh in Chrome (https:// or localhost) on this device, or use Backup and Import to move projects.' : `Google only allows sign-in from a secure (https://) address or from localhost on this computer. This copy is open at ${location.origin}. See README → Google Drive sync for ways to open it securely on a tablet.`;
   const lost = () => Object.assign(new Error('Google sign-in has expired'), { name: 'NotAllowedError' });
 
   function setToken(t, secs) {

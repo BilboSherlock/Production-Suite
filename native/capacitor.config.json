@@ -1,0 +1,7 @@
+{
+  "appId": "com.studiobindahh.app",
+  "appName": "StudioBindahh",
+  "webDir": "www",
+  "server": { "androidScheme": "http", "cleartext": true },
+  "android": { "backgroundColor": "#0f1217", "allowMixedContent": true }
+}

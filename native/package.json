@@ -1,0 +1,24 @@
+{
+  "name": "studiobindahh-native",
+  "private": true,
+  "version": "1.8.0",
+  "description": "StudioBindahh as a Windows program (Tauri) and an Android tablet app (Capacitor). The app itself lives one folder up; these are only the shells.",
+  "scripts": {
+    "web": "node scripts/build-web.mjs",
+    "desktop": "npm run web && tauri dev",
+    "desktop:build": "npm run web && node scripts/tauri-build.mjs",
+    "android:sync": "npm run web && cap sync android",
+    "android:open": "npm run android:sync && cap open android",
+    "android:build": "npm run android:sync && node scripts/gradle.mjs assembleDebug",
+    "android:release": "npm run android:sync && node scripts/gradle.mjs assembleRelease",
+    "icons": "tauri icon ../icons/icon-512.png"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/cli": "^7.4.0",
+    "@capacitor/core": "^7.4.0",
+    "@capacitor/filesystem": "^7.1.0",
+    "@capacitor/share": "^7.0.0",
+    "@tauri-apps/cli": "^2.9.0"
+  }
+}

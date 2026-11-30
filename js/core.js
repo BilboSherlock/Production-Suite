@@ -228,6 +228,7 @@ function menu(anchor, items) {
    on a slow tablet is still being saved long after the click, and taking the address away early
    leaves a cut-off file. */
 function download(name, content, type = 'text/plain') {
+  if (typeof Native === 'object' && Native.active()) { Native.save(name, content, type).catch(e => toast('Could not save: ' + (e.message || e), true)); return; }
   const bin = content instanceof Uint8Array;
   const url = URL.createObjectURL(new Blob([content], { type: bin ? type : type + ';charset=utf-8' }));
   const a = h('a', { href: url, download: name });
@@ -273,6 +274,7 @@ function printNode(node, landscape = false) {
   root.innerHTML = ''; root.append(node);
   document.body.classList.add('printing');
   const done = () => { document.body.classList.remove('printing'); root.innerHTML = ''; window.removeEventListener('afterprint', done); };
+  if (typeof Native === 'object' && Native.kind() === 'android') { setTimeout(() => Native.printPage(node.querySelector('h1') ? node.querySelector('h1').textContent : '', done), 80); return; }
   window.addEventListener('afterprint', done);
   setTimeout(() => window.print(), 80);
 }
@@ -705,12 +707,12 @@ const Device = {
   lists() { try { return localStorage.getItem('sb-lists') === 'page' ? 'page' : 'scroll'; } catch (e) { return 'scroll'; } },
   setLists(m) { try { localStorage.setItem('sb-lists', m === 'page' ? 'page' : 'scroll'); } catch (e) { } Device.apply(); },
   secure: () => window.isSecureContext,
-  installed: () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+  installed: () => (typeof Native === 'object' && Native.active()) || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
   init() {
     Device.apply(); try { matchMedia('(pointer: coarse)').addEventListener('change', Device.apply); } catch (e) { }
     window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); Device.installEvent = e; });
     window.addEventListener('appinstalled', () => { Device.installEvent = null; toast('StudioBindahh is installed.'); });
-    if ('serviceWorker' in navigator && window.isSecureContext && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { });
+    if ('serviceWorker' in navigator && window.isSecureContext && /^https?:$/.test(location.protocol) && !(typeof Native === 'object' && Native.active())) navigator.serviceWorker.register('sw.js').catch(() => { });
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { }    // ask the browser not to evict our data
     /* keep the on-screen keyboard from hiding what you are typing */
     if (window.visualViewport) { const set = () => document.documentElement.style.setProperty('--vvh', visualViewport.height + 'px'); visualViewport.addEventListener('resize', set); set(); }
